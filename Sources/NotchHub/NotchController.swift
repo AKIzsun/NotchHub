@@ -1,12 +1,14 @@
 import AppKit
 import SwiftUI
 
-enum Tab: String, CaseIterable { case media, clipboard, shelf, settings }
+/// What the column on the right shows. Music and files always stay on the page.
+enum Side: String { case calendar, clipboard, none }
 
 /// Shared state of the notch window.
 final class NotchState: ObservableObject {
     @Published var expanded = false
-    @Published var tab = Tab.media
+    @Published var side: Side { didSet { UserDefaults.standard.set(side.rawValue, forKey: "side") } }
+    @Published var showsSettings = false
     @Published var dropTargeted = false
     @Published var hiddenForFullScreen = false
     @Published var barHeight: CGFloat = 24
@@ -18,6 +20,11 @@ final class NotchState: ObservableObject {
     @Published var clearGlass: Bool { didSet { UserDefaults.standard.set(clearGlass, forKey: "clearGlass") } }
 
     @Published var themeChoice: ThemeChoice { didSet { UserDefaults.standard.set(themeChoice.rawValue, forKey: "theme") } }
+    @Published var language = Language.current {
+        // Before the change is announced, so the redraw already uses the new language.
+        willSet { Language.current = newValue }
+        didSet { UserDefaults.standard.set(language.rawValue, forKey: "language") }
+    }
     /// Width of the closed bar while nothing plays, in points.
     @Published var barWidth: Double { didSet { UserDefaults.standard.set(barWidth, forKey: "barWidth") } }
     /// Height of the closed bar, relative to the menu bar.
@@ -38,12 +45,13 @@ final class NotchState: ObservableObject {
         clarity = number("clarity", 0...1, Self.defaultClarity)
         clearGlass = d.bool(forKey: "clearGlass")
         themeChoice = d.string(forKey: "theme").flatMap(ThemeChoice.init(rawValue:)) ?? .black
+        side = d.string(forKey: "side").flatMap(Side.init(rawValue:)) ?? .calendar
         barWidth = number("barWidth", Self.barWidths, Self.defaultBarWidth)
         barScale = number("barScale", Self.barScales, Self.defaultBarScale)
         panelScale = number("panelScale", Self.panelScales, 1)
     }
 
-    var expandedSize: CGSize { CGSize(width: (500 * panelScale).rounded(), height: (264 * panelScale).rounded()) }
+    var expandedSize: CGSize { CGSize(width: (660 * panelScale).rounded(), height: (310 * panelScale).rounded()) }
 
     func collapsedSize(hasMedia: Bool) -> CGSize {
         if hiddenForFullScreen { return CGSize(width: max(cameraWidth, 180), height: 3) }
@@ -120,6 +128,7 @@ final class NotchController {
     private let volume: VolumeService
     private let clipboard: ClipboardService
     private let shelf: ShelfService
+    private let calendar: CalendarService
     private let panel = NotchPanel()
     private var watchTimer: Timer?
     private var leftAt: Date?
@@ -128,18 +137,19 @@ final class NotchController {
     private var monitors: [Any] = []
     private var observers: [Any] = []
 
-    init(media: MediaService, volume: VolumeService, clipboard: ClipboardService, shelf: ShelfService) {
+    init(media: MediaService, volume: VolumeService, clipboard: ClipboardService, shelf: ShelfService, calendar: CalendarService) {
         self.media = media
         self.volume = volume
         self.clipboard = clipboard
         self.shelf = shelf
+        self.calendar = calendar
 
         let container = NotchContainerView(frame: .zero)
         container.shelf = shelf
         container.onEnter = { [weak self] in self?.pointerEntered() }
-        container.onDragEnter = { [weak self] in self?.expand(to: .shelf) }
+        container.onDragEnter = { [weak self] in self?.expand() }
         container.setTargeted = { [weak self] in self?.state.dropTargeted = $0 }
-        let host = FirstMouseHostingView(rootView: NotchView(state: state, media: media, volume: volume, clipboard: clipboard, shelf: shelf))
+        let host = FirstMouseHostingView(rootView: NotchView(state: state, media: media, volume: volume, clipboard: clipboard, shelf: shelf, calendar: calendar))
         host.sizingOptions = []
         host.frame = container.bounds
         host.autoresizingMask = [.width, .height]
@@ -180,7 +190,7 @@ final class NotchController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
             guard let self, !self.state.expanded, NSEvent.pressedMouseButtons == 0,
                   self.contains(NSEvent.mouseLocation, margin: 0) else { return }
-            self.expand(to: nil)
+            self.expand()
         }
     }
 
@@ -190,10 +200,11 @@ final class NotchController {
         return point.x >= f.minX && point.x <= f.maxX && point.y >= f.minY && point.y <= f.maxY + 1
     }
 
-    func expand(to tab: Tab?) {
-        if let tab { state.tab = tab }
+    /// Always opens on the page itself, which is also where dragged files land.
+    func expand() {
+        state.showsSettings = false
         guard !state.expanded else { return }
-        if state.tab == .settings { state.tab = .media }
+        calendar.open()
         volume.refresh()
         clipboard.updateAccess()
         clipboard.refresh()
@@ -270,7 +281,7 @@ final class NotchController {
         let p = NSEvent.mouseLocation
         guard abs(p.x - screen.frame.midX) < 260, p.y > screen.frame.maxY - 130, p.y <= screen.frame.maxY + 1,
               fileDragActive else { return }
-        expand(to: .shelf)
+        expand()
     }
 
     /// Over a full-screen app only a thin strip stays, so it does not cover the video.

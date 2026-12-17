@@ -10,12 +10,12 @@ enum SelfCheck {
         let fm = FileManager.default
         try? fm.createDirectory(at: output, withIntermediateDirectories: true)
         let data = output.appendingPathComponent("data-\(UUID().uuidString)")
-        let media = MediaService(), volume = VolumeService(), clipboard = ClipboardService(directory: data), shelf = ShelfService(directory: data)
+        let media = MediaService(), volume = VolumeService(), clipboard = ClipboardService(directory: data), shelf = ShelfService(directory: data), calendar = CalendarService()
         let state = NotchState()
         state.barHeight = 30
 
         func draw(_ name: String, size: CGSize) {
-            let view = NSHostingView(rootView: NotchView(state: state, media: media, volume: volume, clipboard: clipboard, shelf: shelf)
+            let view = NSHostingView(rootView: NotchView(state: state, media: media, volume: volume, clipboard: clipboard, shelf: shelf, calendar: calendar)
                 .background(Color(red: 0.35, green: 0.5, blue: 0.65)))
             view.appearance = NSAppearance(named: .darkAqua)
             let window = NSWindow(contentRect: NSRect(origin: .init(x: -5000, y: -5000), size: size), styleMask: .borderless, backing: .buffered, defer: false)
@@ -28,7 +28,7 @@ enum SelfCheck {
             try? rep.representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent(name + ".png"))
             window.orderOut(nil)
         }
-        let big = CGSize(width: 520, height: 278)
+        let big = CGSize(width: 680, height: 324)
         // Earlier choices on this Mac must not change the pictures.
         state.clarity = 0
         state.themeChoice = .black
@@ -38,11 +38,17 @@ enum SelfCheck {
 
         volume.refresh()
         state.expanded = true
-        draw("media-empty", size: big)
-        state.tab = .clipboard
-        draw("clipboard-empty", size: big)
-        state.tab = .shelf
-        draw("shelf-empty", size: big)
+        Language.current = .thai
+        state.side = .calendar
+        calendar.preview(access: .notAsked)
+        draw("empty-calendar-ask", size: big)
+        calendar.preview(access: .denied)
+        draw("empty-calendar-denied", size: big)
+        state.side = .none
+        draw("empty-plain", size: big)
+        state.side = .clipboard
+        draw("empty-clipboard", size: big)
+        state.side = .calendar
 
         let art = NSImage(size: NSSize(width: 200, height: 200), flipped: false) { r in
             NSGradient(starting: .systemOrange, ending: .systemPink)!.draw(in: r, angle: 60)
@@ -56,15 +62,24 @@ enum SelfCheck {
         state.expanded = false
         draw("collapsed", size: CGSize(width: 240, height: 44))
         state.expanded = true
-        state.tab = .media
-        draw("media", size: big)
+        calendar.preview(access: .allowed, accounts: [.init(id: "1", name: "iCloud", online: false)])
+        draw("calendar-no-google", size: big)
+        let today = Calendar.current.startOfDay(for: Date())
+        func time(_ day: Double, _ hour: Double) -> Date { today.addingTimeInterval((day * 24 + hour) * 3600) }
+        calendar.preview(access: .allowed, accounts: [.init(id: "2", name: "Google", online: true), .init(id: "1", name: "iCloud", online: false)], events: [
+            AgendaEvent(id: "a", title: "วันหยุดทดสอบ", start: today, end: time(1, 0), isAllDay: true, color: [0.4, 0.8, 0.5]),
+            AgendaEvent(id: "b", title: "ประชุมทีมที่ชื่อยาวมากจนต้องตัดท้ายออก", start: time(0, 9.5), end: time(0, 10.5), isAllDay: false, place: "ห้อง 4", color: [0.3, 0.6, 1]),
+            AgendaEvent(id: "c", title: "เดินทาง", start: time(0, 22), end: time(1, 2), isAllDay: false, color: [1, 0.6, 0.3]),
+            AgendaEvent(id: "d", title: "หมอฟัน", start: time(-1, 13), end: time(-1, 14), isAllDay: false, color: [1, 0.4, 0.5]),
+        ])
+        draw("page", size: big)
 
         clipboard.history.add(.text("https://example.com/some/long/path"), from: "Safari", at: Date().addingTimeInterval(-3000))
         clipboard.history.addImage(png: png, from: "Preview", at: Date().addingTimeInterval(-900))
         clipboard.history.add(.files(["/System/Applications/Calculator.app", "/etc/hosts"]), from: "Finder")
         clipboard.history.add(.text("ข้อความภาษาไทย\nหลายบรรทัด"), from: "Notes")
         clipboard.refresh()
-        state.tab = .clipboard
+        state.side = .clipboard
         draw("clipboard", size: big)
 
         // Drops go through the same code as real ones, with a private pasteboard.
@@ -85,18 +100,35 @@ enum SelfCheck {
         print("originals untouched:", files.allSatisfy { fm.fileExists(atPath: $0.path) })
         shelf.toggle(shelf.items[0].id)
         shelf.toggle(shelf.items[3].id)
-        state.tab = .shelf
+        state.side = .calendar
         draw("shelf", size: big)
-        state.tab = .settings
+        state.dropTargeted = true
+        draw("shelf-drop", size: big)
+        state.dropTargeted = false
+        state.showsSettings = true
         for page in SettingsPage.allCases {
             SettingsView.firstPage = page
             draw("settings-\(page)", size: big)
         }
+        state.language = .english
+        for page in SettingsPage.allCases {
+            SettingsView.firstPage = page
+            draw("en-settings-\(page)", size: big)
+        }
+        state.showsSettings = false
+        draw("en-page", size: big)
+        state.side = .clipboard
+        draw("en-clipboard", size: big)
+        state.side = .calendar
+        shelf.remove(Set(shelf.items.map(\.id)))
+        calendar.preview(access: .notAsked)
+        draw("en-ask", size: big)
+        state.language = .thai
         state.themeChoice = .cover
-        state.tab = .media
+        state.showsSettings = false
         draw("theme-cover", size: big)
         state.panelScale = 1.6
-        draw("panel-large", size: CGSize(width: 820, height: 440))
+        draw("panel-large", size: CGSize(width: 1076, height: 510))
         state.panelScale = 1
         state.expanded = false
         state.themeChoice = .blue
@@ -106,7 +138,7 @@ enum SelfCheck {
         state.expanded = true
         state.panelScale = NotchState.panelScales.lowerBound
         draw("panel-small", size: big)
-        state.tab = .settings
+        state.showsSettings = true
         SettingsView.firstPage = .size
         draw("panel-small-settings", size: big)
         state.expanded = false

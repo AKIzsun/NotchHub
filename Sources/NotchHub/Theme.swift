@@ -25,15 +25,15 @@ enum ThemeChoice: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .black: "ดำ"
-        case .graphite: "เทา"
-        case .blue: "น้ำเงิน"
-        case .purple: "ม่วง"
-        case .pink: "ชมพู"
-        case .red: "แดง"
-        case .orange: "ส้ม"
-        case .green: "เขียว"
-        case .cover: "ตามปกเพลง"
+        case .black: L("ดำ", "Black")
+        case .graphite: L("เทา", "Graphite")
+        case .blue: L("น้ำเงิน", "Blue")
+        case .purple: L("ม่วง", "Purple")
+        case .pink: L("ชมพู", "Pink")
+        case .red: L("แดง", "Red")
+        case .orange: L("ส้ม", "Orange")
+        case .green: L("เขียว", "Green")
+        case .cover: L("ตามปกเพลง", "Match cover")
         }
     }
 

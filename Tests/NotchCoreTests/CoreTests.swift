@@ -119,12 +119,59 @@ private func spotify(_ state: String, art: String = "https://i.scdn.co/image/ab"
     }
 }
 
-@Test func spotifyYieldsOnlyToOtherPlayingMedia() {
+@Test func otherPlayingMediaReplacesSpotify() {
     let video = NowPlaying.applying(update(#"{"active":true,"title":"V","playing":true,"bundleID":"com.google.Chrome"}"#), to: nil)
     let idleVideo = NowPlaying.applying(update(#"{"active":true,"title":"V","playing":false,"bundleID":"com.google.Chrome"}"#), to: nil)
+    let own = NowPlaying.applying(update(#"{"active":true,"title":"N","playing":true,"bundleID":"com.spotify.client"}"#), to: nil)
     let on = spotify("playing")!.nowPlaying(art: nil), off = spotify("paused")!.nowPlaying(art: nil)
-    #expect(NowPlaying.choose(system: video, spotify: on) == on)
+    #expect(NowPlaying.choose(system: video, spotify: on) == video)
     #expect(NowPlaying.choose(system: video, spotify: off) == video)
-    #expect(NowPlaying.choose(system: idleVideo, spotify: off) == off)
     #expect(NowPlaying.choose(system: video, spotify: nil) == video)
+    #expect(NowPlaying.choose(system: own, spotify: on) == on)
+    #expect(NowPlaying.choose(system: nil, spotify: off) == off)
+    // Paused video: gives way to Spotify, unless it is what the user just paused here.
+    #expect(NowPlaying.choose(system: idleVideo, spotify: on, shown: video) == on)
+    #expect(NowPlaying.choose(system: idleVideo, spotify: off, shown: video) == idleVideo)
+    #expect(NowPlaying.choose(system: idleVideo, spotify: off, shown: off) == off)
+}
+
+// MARK: Agenda
+
+private let bangkok: Calendar = {
+    var c = Calendar(identifier: .gregorian)
+    c.timeZone = TimeZone(identifier: "Asia/Bangkok")!
+    c.firstWeekday = 1
+    return c
+}()
+private func at(_ day: Int, _ hour: Int = 0, _ minute: Int = 0) -> Date {
+    bangkok.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+}
+private func event(_ title: String, _ start: Date, _ end: Date, allDay: Bool = false) -> AgendaEvent {
+    AgendaEvent(id: title, title: title, start: start, end: end, isAllDay: allDay)
+}
+private func titles(_ day: Int, _ events: [AgendaEvent]) -> [String] {
+    Agenda.events(on: at(day, 15), from: events, calendar: bangkok).map(\.title)
+}
+
+@Test func eventsShowOnEveryDayTheyCoverAndNoOther() {
+    let allDay = event("all", at(17), at(18), allDay: true)
+    let allDayLastSecond = event("last", at(17), at(18).addingTimeInterval(-1), allDay: true)
+    let late = event("late", at(17, 23), at(18, 1))
+    let untilMidnight = event("mid", at(17, 22), at(18))
+    let trip = event("trip", at(16), at(19), allDay: true)
+    let moment = event("moment", at(18), at(18))
+    let all = [late, untilMidnight, moment, allDay, allDayLastSecond, trip]
+    #expect(titles(15, all) == [])
+    #expect(titles(16, all) == ["trip"])
+    #expect(titles(17, all) == ["trip", "all", "last", "mid", "late"])
+    #expect(titles(18, all) == ["trip", "late", "moment"])
+    #expect(titles(19, all) == [])
+}
+
+@Test func weekStartsOnTheChosenWeekday() {
+    let week = Agenda.week(containing: at(17, 12), calendar: bangkok)
+    #expect(week == (13...19).map { at($0) })
+    var monday = bangkok
+    monday.firstWeekday = 2
+    #expect(Agenda.week(containing: at(20), calendar: monday).first == at(14))
 }

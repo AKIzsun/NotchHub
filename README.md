@@ -1,41 +1,56 @@
 # NotchHub
 
-แอป macOS ทรง notch ที่ขอบบนกลางจอ ชี้เมาส์แล้วขยายออกมาใช้งาน ใช้ได้ทั้งเครื่องที่มีและไม่มี notch
+English · [ไทย](README.th.md)
 
-## ทำอะไรได้
+A macOS app that lives in a notch at the top centre of the screen. Point at it and it opens. Works on Macs with or without a camera notch.
 
-- **สื่อ:** ดูปกและชื่อ เล่น/หยุด ข้าม เลื่อนเวลา และปรับเสียงเครื่อง เชื่อมกับแอป Spotify ได้โดยตรง พร้อมปุ่มสุ่มและเล่นซ้ำ
-- **Clipboard:** เก็บข้อความ รูป และไฟล์ย้อนหลัง 1, 2, 4, 8, 16 หรือ 30 ชั่วโมง ข้อมูลอยู่ในเครื่องเท่านั้น
-- **ฝากไฟล์:** ลากไฟล์หรือรูปมาพักไว้ แล้วลากออกไปวางหลายๆ ที่ (กด Option ค้างเพื่อคัดลอก)
-- **หน้าตา:** Liquid Glass ปรับความใสได้ ธีมสี 9 แบบรวมถึงตามปกเพลง และปรับขนาดได้
+## Features
 
-## ติดตั้งจากโค้ด
+Everything is on one page: media at the top, a large file shelf below, and the functions down the right side. Press the open function again to hide its column.
 
-ต้องมี macOS 14 ขึ้นไป และ Command Line Tools ที่มี SDK ของ macOS 26 ขึ้นไป (`xcode-select --install`) ไม่ต้องลง Xcode
-Liquid Glass ใช้ได้บน macOS 26 ขึ้นไป รุ่นเก่ากว่านั้นจะเป็นพื้นเบลอธรรมดา
+- **Media:** shows Spotify by default and switches to YouTube or anything else while it is playing. Cover, title, play/pause, skip, seek and system volume, plus shuffle and repeat for the Spotify app.
+- **File shelf:** drop files or images to park them, then drag them out to as many places as you like. Hold Option to copy instead of move.
+- **Calendar:** each day's Google Calendar events in a week strip (read-only). Click an event to open that day in Google Calendar.
+- **Clipboard:** keeps text, images and files from the last 1, 2, 4, 8, 16 or 30 hours, on this Mac only.
+- **Languages:** English and Thai, in Settings > General.
+- **Looks:** Liquid Glass with adjustable clarity, 9 colour themes including one that matches the cover, and adjustable sizes.
+
+## Build and install
+
+You need macOS 14 or later and the Command Line Tools with the macOS 26 SDK or later (`xcode-select --install`). Xcode is not needed.
+Liquid Glass needs macOS 26; older versions get an ordinary blur.
 
 ```bash
 ./build.sh
 ```
 
-จากนั้นย้าย `build/NotchHub.app` ไปไว้ใน Applications แล้วเปิด
+Then move `build/NotchHub.app` to Applications and open it.
 
-สคริปต์จะเซ็นแอปด้วยใบรับรอง Apple Development ในเครื่อง ถ้าไม่มีจะเซ็นแบบ ad-hoc ซึ่งต้องอนุญาตสิทธิ์ใหม่ทุกครั้งที่บิลด์
+The script signs the app with the Apple Development certificate on your Mac. Without one it signs ad-hoc, and macOS asks for permissions again after every build.
 
-รันเทสต์:
+Run the tests:
 
 ```bash
 ./test.sh
 ```
 
-## สิทธิ์ที่ macOS อาจถาม
+## Connect Google Calendar
 
-- **Clipboard (Paste from Other Apps):** ใช้เก็บประวัติ clipboard
-- **Automation > Spotify:** ใช้เมื่อกดเชื่อมต่อ Spotify ในหน้าตั้งค่า
+1. Add your Google account in System Settings > Internet Accounts and turn on Calendars.
+2. Press Connect in NotchHub's calendar column and allow full calendar access.
 
-## ข้อจำกัด
+Choose which accounts to show in Settings > Calendar.
 
-- การอ่านและคุมสื่อใช้ MediaRemote ซึ่งเป็น API ภายในของ Apple อาจใช้ไม่ได้หลังอัปเดต macOS และขึ้น App Store ไม่ได้
-- เมื่อเชื่อม Spotify แอปจะโหลดภาพปกจากเซิร์ฟเวอร์ของ Spotify นอกนั้นไม่มีการส่งข้อมูลออกจากเครื่อง
+## Permissions macOS may ask for
 
-รายละเอียดการออกแบบอยู่ใน [DESIGN.md](DESIGN.md)
+- **Clipboard (Paste from Other Apps):** to keep clipboard history
+- **Calendars:** to read events, when you connect the calendar
+- **Automation > Spotify:** when you connect Spotify in Settings
+
+## Limits
+
+- Reading and controlling media uses MediaRemote, a private Apple API. A macOS update may break it, and the app cannot go on the App Store.
+- When Spotify is connected, covers are downloaded from Spotify's servers. Apart from that the app sends nothing off the Mac.
+- New Google events appear when macOS next syncs the calendar, not instantly.
+
+See [DESIGN.md](DESIGN.md) for how it is built.

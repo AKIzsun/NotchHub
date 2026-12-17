@@ -8,6 +8,7 @@ struct NotchView: View {
     let volume: VolumeService
     let clipboard: ClipboardService
     let shelf: ShelfService
+    let calendar: CalendarService
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -41,6 +42,7 @@ struct NotchView: View {
         .environment(\.theme, theme)
         .animation(reduceMotion ? nil : .spring(duration: 0.28, bounce: 0.12), value: state.expanded)
         .contextMenu { SettingsItems() }
+        .id(state.language)
     }
 
     private func collapsed(_ now: NowPlaying) -> some View {
@@ -69,52 +71,73 @@ struct NotchView: View {
     private var shrink: CGFloat { min(state.panelScale, 1) }
 
     private var expanded: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 4) {
-                TabButton(tab: .media, icon: "play.circle", title: "สื่อ", state: state)
-                TabButton(tab: .clipboard, icon: "doc.on.clipboard", title: "Clipboard", state: state)
-                TabButton(tab: .shelf, icon: "tray.full", title: "ฝากไฟล์", state: state)
-                Spacer()
-                IconButton(icon: state.tab == .settings ? "gearshape.fill" : "gearshape", label: "ตั้งค่า") {
-                    state.tab = state.tab == .settings ? .media : .settings
+        HStack(spacing: 12) {
+            if state.showsSettings {
+                SettingsView(state: state, media: media, spotify: media.spotify, calendar: calendar)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                VStack(spacing: 10) {
+                    MediaView(media: media, spotify: media.spotify, volume: volume)
+                    ShelfView(shelf: shelf, state: state)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if state.side != .none {
+                    Group {
+                        if state.side == .calendar { CalendarView(calendar: calendar) } else { ClipboardView(clipboard: clipboard) }
+                    }
+                    .frame(width: 220)
+                    .frame(maxHeight: .infinity)
                 }
             }
-            Group {
-                switch state.tab {
-                case .media: MediaView(media: media, spotify: media.spotify, volume: volume, coverSize: 116 * max(state.panelScale, 1))
-                case .clipboard: ClipboardView(clipboard: clipboard)
-                case .shelf: ShelfView(shelf: shelf, state: state)
-                case .settings: SettingsView(state: state, media: media, spotify: media.spotify)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            rail
         }
-        .padding(.top, state.cameraWidth > 0 ? state.barHeight + 4 : 12)
-        .padding([.horizontal, .bottom], 16)
-        .padding(.horizontal, 10)
+        .padding(.top, state.cameraWidth > 0 ? state.barHeight + 4 : 14)
+        .padding(.leading, 22)
+        .padding(.trailing, 16)
+        .padding(.bottom, 16)
         // Below 100% everything shrinks together, because the content would not fit otherwise.
         .frame(width: state.expandedSize.width / shrink, height: state.expandedSize.height / shrink)
         .scaleEffect(shrink, anchor: .center)
         .frame(width: state.expandedSize.width, height: state.expandedSize.height)
     }
+
+    /// The functions, down the right edge. Pressing the open one again leaves only music and files.
+    private var rail: some View {
+        VStack(spacing: 6) {
+            RailButton(icon: "calendar", label: L("ปฏิทิน", "Calendar"), on: !state.showsSettings && state.side == .calendar) { toggle(.calendar) }
+            RailButton(icon: "doc.on.clipboard", label: L("ประวัติ Clipboard", "Clipboard history"), on: !state.showsSettings && state.side == .clipboard) { toggle(.clipboard) }
+            Spacer(minLength: 0)
+            RailButton(icon: "gearshape", label: L("ตั้งค่า", "Settings"), on: state.showsSettings) { state.showsSettings.toggle() }
+        }
+    }
+
+    private func toggle(_ side: Side) {
+        if state.showsSettings {
+            state.showsSettings = false
+            state.side = side
+        } else {
+            state.side = state.side == side ? .none : side
+        }
+    }
 }
 
-private struct TabButton: View {
-    let tab: Tab
+private struct RailButton: View {
     let icon: String
-    let title: String
-    @ObservedObject var state: NotchState
+    let label: String
+    let on: Bool
+    let action: () -> Void
+    @State private var hovering = false
     var body: some View {
-        let on = state.tab == tab
-        Button { state.tab = tab } label: {
-            Label(title, systemImage: icon)
-                .font(.system(size: 12, weight: .semibold))
-                .padding(.horizontal, 11).frame(height: 26)
-                .background(Capsule().fill(.white.opacity(on ? 0.18 : 0)))
-                .foregroundStyle(.white.opacity(on ? 1 : 0.65))
-                .contentShape(Capsule())
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 14, weight: .semibold))
+                .frame(width: 32, height: 32)
+                .background(RoundedRectangle(cornerRadius: 10).fill(.white.opacity(on ? 0.22 : hovering ? 0.12 : 0)))
+                .foregroundStyle(.white.opacity(on || hovering ? 1 : 0.7))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(label).accessibilityLabel(label)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -122,7 +145,7 @@ private struct TabButton: View {
 struct LoginToggle: View {
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
     var body: some View {
-        Toggle("เปิดเมื่อเข้าสู่ระบบ", isOn: Binding(get: { opensAtLogin }, set: { on in
+        Toggle(L("เปิดเมื่อเข้าสู่ระบบ", "Open at login"), isOn: Binding(get: { opensAtLogin }, set: { on in
             do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch {
                 NSLog("NotchHub: login item: %@", error.localizedDescription)
             }
@@ -135,7 +158,7 @@ private struct SettingsItems: View {
     var body: some View {
         LoginToggle()
         Divider()
-        Button("ออกจาก NotchHub") { NSApp.terminate(nil) }
+        Button(L("ออกจาก NotchHub", "Quit NotchHub")) { NSApp.terminate(nil) }
     }
 }
 
@@ -164,60 +187,72 @@ struct MediaView: View {
     @ObservedObject var media: MediaService
     @ObservedObject var spotify: SpotifyService
     @ObservedObject var volume: VolumeService
-    var coverSize: CGFloat
     @Environment(\.theme) private var theme
+    private let coverSize: CGFloat = 84
 
     var body: some View {
-        VStack(spacing: 8) {
-            if let now = media.current {
-                player(now)
-            } else if media.helperFailed {
-                EmptyMessage(icon: "exclamationmark.triangle", title: "อ่านข้อมูลสื่อไม่ได้",
-                             detail: "macOS รุ่นนี้อาจเปลี่ยนวิธีเข้าถึงสื่อ ปุ่มปรับเสียงยังใช้ได้")
-            } else {
-                EmptyMessage(icon: "play.circle", title: "ยังไม่มีอะไรเล่นอยู่", detail: "เปิดเพลงหรือวิดีโอ แล้วจะคุมได้จากตรงนี้")
+        if let now = media.current {
+            player(now)
+        } else {
+            HStack(spacing: 10) {
+                Image(systemName: media.helperFailed ? "exclamationmark.triangle" : "music.note").foregroundStyle(.white.opacity(0.6))
+                Text(media.helperFailed ? L("อ่านข้อมูลสื่อไม่ได้", "Can’t read media") : L("ยังไม่มีอะไรเล่นอยู่", "Nothing is playing"))
+                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                    .help(media.helperFailed ? L("macOS รุ่นนี้อาจเปลี่ยนวิธีเข้าถึงสื่อ ปุ่มปรับเสียงยังใช้ได้", "This macOS version may have changed media access. Volume still works.") : "")
+                Spacer(minLength: 0)
+                volumeControl.frame(width: 120)
             }
-            volumeRow
+            .frame(height: 28)
         }
     }
 
     private func player(_ now: NowPlaying) -> some View {
-        HStack(spacing: 16) {
-            Button { media.openPlayer() } label: { Cover(image: media.cover, size: coverSize, radius: 12) }
-                .buttonStyle(.plain).help("เปิดแอปที่กำลังเล่น").accessibilityLabel("เปิดแอปที่กำลังเล่น")
-            VStack(alignment: .leading, spacing: 2) {
-                Text(now.title.isEmpty ? "ไม่มีชื่อ" : now.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                Text(now.artist).font(.system(size: 12)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+        HStack(spacing: 14) {
+            Button { media.openPlayer() } label: {
+                Cover(image: media.cover, size: coverSize, radius: 12)
+                    .overlay(alignment: .bottomTrailing) {
+                        // Shows at a glance whether this is Spotify or the browser.
+                        if let icon = appIcon(now) { Image(nsImage: icon).resizable().frame(width: 24, height: 24).offset(x: 5, y: 5) }
+                    }
+            }
+            .buttonStyle(.plain).help(L("เปิดแอปที่กำลังเล่น", "Open the playing app")).accessibilityLabel(L("เปิดแอปที่กำลังเล่น", "Open the playing app"))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(now.title.isEmpty ? L("ไม่มีชื่อ", "Untitled") : now.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Text(now.artist).font(.system(size: 11)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
                 Spacer(minLength: 0)
-                HStack(spacing: 14) {
+                HStack(spacing: 2) {
                     if let state = spotifyState(now) {
-                        toggle("shuffle", "สุ่มเพลง", on: state.shuffling) { spotify.toggleShuffle() }
+                        toggle("shuffle", L("สุ่มเพลง", "Shuffle"), on: state.shuffling) { spotify.toggleShuffle() }
                     }
-                    IconButton(icon: "backward.fill", label: "ก่อนหน้า", size: 16, box: 34) { media.send(.previous) }
-                    IconButton(icon: now.isPlaying ? "pause.fill" : "play.fill", label: now.isPlaying ? "หยุดชั่วคราว" : "เล่น", size: 22, box: 42) { media.togglePlay() }
-                    IconButton(icon: "forward.fill", label: "ถัดไป", size: 16, box: 34) { media.send(.next) }
+                    IconButton(icon: "backward.fill", label: L("ก่อนหน้า", "Previous"), size: 13) { media.send(.previous) }
+                    IconButton(icon: now.isPlaying ? "pause.fill" : "play.fill", label: now.isPlaying ? L("หยุดชั่วคราว", "Pause") : L("เล่น", "Play"), size: 18, box: 32) { media.togglePlay() }
+                    IconButton(icon: "forward.fill", label: L("ถัดไป", "Next"), size: 13) { media.send(.next) }
                     if let state = spotifyState(now) {
-                        toggle("repeat", "เล่นซ้ำ", on: state.repeating) { spotify.toggleRepeat() }
+                        toggle("repeat", L("เล่นซ้ำ", "Repeat"), on: state.repeating) { spotify.toggleRepeat() }
                     }
+                    Spacer(minLength: 8)
+                    volumeControl.frame(maxWidth: 110)
                 }
-                .frame(maxWidth: .infinity)
                 if now.duration > 0 {
                     TimelineView(.periodic(from: .now, by: 0.5)) { context in
                         let position = now.position(at: context.date)
                         HStack(spacing: 8) {
                             Text(clock(position))
-                            BarSlider(value: position / now.duration, label: "ตำแหน่งเวลา", valueText: clock(position), live: false) {
+                            BarSlider(value: position / now.duration, label: L("ตำแหน่งเวลา", "Position"), valueText: clock(position), live: false) {
                                 media.seek(to: $0 * now.duration)
                             }
                             Text(clock(now.duration))
                         }
-                        .font(.system(size: 11).monospacedDigit()).foregroundStyle(.white.opacity(0.75))
+                        .font(.system(size: 10).monospacedDigit()).foregroundStyle(.white.opacity(0.75))
                     }
                 }
             }
         }
         .frame(height: coverSize)
-        .frame(maxHeight: .infinity)
+    }
+
+    private func appIcon(_ now: NowPlaying) -> NSImage? {
+        now.bundleID.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.map { NSWorkspace.shared.icon(forFile: $0.path) }
     }
 
     /// Shuffle and repeat only exist when Spotify itself is being controlled.
@@ -226,23 +261,22 @@ struct MediaView: View {
     }
 
     private func toggle(_ icon: String, _ label: String, on: Bool, action: @escaping () -> Void) -> some View {
-        IconButton(icon: icon, label: label, size: 13, box: 28, action: action)
+        IconButton(icon: icon, label: label, size: 11, box: 24, action: action)
             .foregroundStyle(on ? theme.accent : .white.opacity(0.55))
             .overlay(alignment: .bottom) { Circle().fill(theme.accent).frame(width: 4, height: 4).opacity(on ? 1 : 0) }
-            .accessibilityValue(on ? "เปิด" : "ปิด")
+            .accessibilityValue(on ? L("เปิด", "On") : L("ปิด", "Off"))
     }
 
-    private var volumeRow: some View {
-        HStack(spacing: 8) {
+    private var volumeControl: some View {
+        HStack(spacing: 2) {
             IconButton(icon: volume.muted || volume.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill",
-                       label: volume.muted ? "เปิดเสียง" : "ปิดเสียง", size: 12, box: 24) { volume.setMuted(!volume.muted) }
-            BarSlider(value: volume.muted ? 0 : Double(volume.volume), label: "ระดับเสียง",
+                       label: volume.muted ? L("เปิดเสียง", "Unmute") : L("ปิดเสียง", "Mute"), size: 11, box: 24) { volume.setMuted(!volume.muted) }
+            BarSlider(value: volume.muted ? 0 : Double(volume.volume), label: L("ระดับเสียง", "Volume"),
                       valueText: "\(Int((volume.volume * 100).rounded()))%") { volume.set(Float($0)) }
-            Text(volume.available ? "\(volume.muted ? 0 : Int((volume.volume * 100).rounded()))%" : "ปรับไม่ได้")
-                .font(.system(size: 11).monospacedDigit()).foregroundStyle(.white.opacity(0.75)).frame(minWidth: 34, alignment: .trailing)
         }
         .disabled(!volume.available)
         .opacity(volume.available ? 1 : 0.5)
+        .help(volume.available ? L("ระดับเสียง", "Volume") + " \(volume.muted ? 0 : Int((volume.volume * 100).rounded()))%" : L("อุปกรณ์เสียงนี้ปรับจากเครื่องไม่ได้", "This audio device can’t be adjusted from the Mac"))
     }
 
     private func clock(_ seconds: Double) -> String {
@@ -261,24 +295,11 @@ struct ClipboardView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 2) {
-                Text("เก็บย้อนหลัง").font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).padding(.trailing, 4)
-                ForEach(ClipboardHistory.retentionChoices, id: \.self) { hours in
-                    let on = clipboard.retentionHours == hours
-                    Button { clipboard.retentionHours = hours } label: {
-                        Text("\(hours)").font(.system(size: 12, weight: .semibold).monospacedDigit())
-                            .frame(width: 30, height: 22)
-                            .background(Capsule().fill(on ? theme.accent : .white.opacity(0.08)))
-                            .foregroundStyle(on ? .black : .white.opacity(0.85))
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(hours) ชั่วโมง").accessibilityAddTraits(on ? .isSelected : [])
-                }
-                Text("ชม.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).padding(.leading, 4)
+            HStack {
+                Text("Clipboard").font(.system(size: 13, weight: .semibold))
                 Spacer()
                 if !clipboard.items.isEmpty {
-                    Button(confirmClear ? "กดอีกครั้งเพื่อลบหมด" : "ล้างทั้งหมด") {
+                    Button(confirmClear ? L("กดอีกครั้งเพื่อลบหมด", "Press again to clear") : L("ล้างทั้งหมด", "Clear all")) {
                         if confirmClear { clipboard.removeAll() }
                         confirmClear.toggle()
                     }
@@ -286,10 +307,27 @@ struct ClipboardView: View {
                     .foregroundStyle(confirmClear ? Color(red: 1, green: 0.5, blue: 0.45) : .white.opacity(0.75))
                 }
             }
+            .frame(height: 22)
+            HStack(spacing: 2) {
+                ForEach(ClipboardHistory.retentionChoices, id: \.self) { hours in
+                    let on = clipboard.retentionHours == hours
+                    Button { clipboard.retentionHours = hours } label: {
+                        Text("\(hours)").font(.system(size: 12, weight: .semibold).monospacedDigit())
+                            .frame(maxWidth: .infinity).frame(height: 22)
+                            .background(Capsule().fill(on ? theme.accent : .white.opacity(0.08)))
+                            .foregroundStyle(on ? .black : .white.opacity(0.85))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("\(hours) ชั่วโมง", "\(hours) hours")).accessibilityAddTraits(on ? .isSelected : [])
+                }
+                Text(L("ชม.", "hrs")).font(.system(size: 11)).foregroundStyle(.white.opacity(0.7)).padding(.leading, 4)
+            }
+            .help(L("เก็บประวัติย้อนหลังกี่ชั่วโมง", "How many hours of history to keep"))
             if clipboard.access != .allowed { permission }
             if clipboard.items.isEmpty {
                 if clipboard.access == .allowed {
-                    EmptyMessage(icon: "doc.on.clipboard", title: "ยังไม่มีประวัติ", detail: "คัดลอกข้อความ รูป หรือไฟล์ แล้วจะมาอยู่ที่นี่")
+                    EmptyMessage(icon: "doc.on.clipboard", title: L("ยังไม่มีประวัติ", "No history yet"), detail: L("คัดลอกข้อความ รูป หรือไฟล์ แล้วจะมาอยู่ที่นี่", "Copied text, images and files appear here"))
                 } else {
                     Spacer(minLength: 0)
                 }
@@ -310,16 +348,12 @@ struct ClipboardView: View {
     }
 
     private var permission: some View {
-        HStack {
-            Text("ต้องอนุญาตก่อนจึงจะเก็บประวัติได้: เลือก “อนุญาต” ให้ NotchHub ในหน้าตั้งค่า")
-                .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
-            Spacer()
-            Button { clipboard.requestAccess() } label: {
-                Text("ตั้งค่าสิทธิ์").font(.system(size: 12, weight: .semibold)).foregroundStyle(.black)
-                    .padding(.horizontal, 12).frame(height: 26).background(Capsule().fill(.white))
-            }
-            .buttonStyle(.plain)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("ต้องเลือก “อนุญาต” ให้ NotchHub ในหน้าตั้งค่าก่อน จึงจะเก็บประวัติได้", "Choose “Allow” for NotchHub in System Settings to keep history"))
+                .font(.system(size: 11)).fixedSize(horizontal: false, vertical: true)
+            Choice(title: L("ตั้งค่าสิทธิ์", "Open Settings"), selected: true) { clipboard.requestAccess() }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.1)))
     }
@@ -342,13 +376,13 @@ private struct ClipRow: View {
                         Text(detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     }
                     Spacer(minLength: 0)
-                    if copied { Label("คัดลอกแล้ว", systemImage: "checkmark").font(.system(size: 11, weight: .semibold)) }
+                    if copied { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).accessibilityLabel(L("คัดลอกแล้ว", "Copied")) }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("คลิกเพื่อคัดลอก")
-            IconButton(icon: "xmark", label: "ลบรายการนี้", size: 9, box: 20) { clipboard.remove(item.id) }
+            .help(L("คลิกเพื่อคัดลอก", "Click to copy"))
+            IconButton(icon: "xmark", label: L("ลบรายการนี้", "Delete this item"), size: 9, box: 20) { clipboard.remove(item.id) }
                 .opacity(hovering ? 1 : 0)
         }
         .padding(.horizontal, 6).frame(height: 38)
@@ -367,16 +401,16 @@ private struct ClipRow: View {
     private var title: String {
         switch item.content {
         case .text(let t): return t.prefix(300).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        case .image: return "รูปภาพ"
+        case .image: return L("รูปภาพ", "Image")
         case .files(let paths):
             let first = (paths.first.map { ($0 as NSString).lastPathComponent }) ?? ""
-            return paths.count > 1 ? "\(first) และอีก \(paths.count - 1) ไฟล์" : first
+            return paths.count > 1 ? L("\(first) และอีก \(paths.count - 1) ไฟล์", "\(first) and \(paths.count - 1) more") : first
         }
     }
 
     private var detail: String {
         let time = item.date.formatted(Calendar.current.isDateInToday(item.date)
-            ? .dateTime.hour().minute() : .dateTime.weekday(.abbreviated).hour().minute())
+            ? .dateTime.hour().minute().locale(Language.current.locale) : .dateTime.weekday(.abbreviated).hour().minute().locale(Language.current.locale))
         return [time, item.sourceApp].compactMap { $0 }.joined(separator: " · ")
     }
 }
@@ -411,18 +445,18 @@ struct ShelfView: View {
     var body: some View {
         VStack(spacing: 8) {
             if shelf.items.isEmpty {
-                EmptyMessage(icon: "tray.and.arrow.down", title: "ลากไฟล์หรือรูปมาวางที่นี่",
-                             detail: "ไฟล์จริงยังอยู่ที่เดิม จนกว่าจะลากออกไปวางที่ใหม่")
+                EmptyMessage(icon: "tray.and.arrow.down", title: L("ลากไฟล์หรือรูปมาวางที่นี่", "Drop files or images here"),
+                             detail: L("ไฟล์จริงยังอยู่ที่เดิมจนกว่าจะลากออก\nลากออกเพื่อย้าย · กด Option ค้างเพื่อคัดลอก", "Files stay where they are until you drag them out\nDrag out to move · hold Option to copy"))
             } else {
                 HStack(spacing: 12) {
-                    Text(shelf.selection.isEmpty ? "\(shelf.items.count) รายการ" : "เลือก \(shelf.selection.count) จาก \(shelf.items.count)")
+                    Text(shelf.selection.isEmpty ? L("\(shelf.items.count) รายการ", "\(shelf.items.count) item\(shelf.items.count == 1 ? "" : "s")") : L("เลือก \(shelf.selection.count) จาก \(shelf.items.count)", "\(shelf.selection.count) of \(shelf.items.count) selected"))
                         .foregroundStyle(.white.opacity(0.65))
                     Spacer()
-                    Button(shelf.selection.count == shelf.items.count ? "ไม่เลือก" : "เลือกทั้งหมด") { shelf.toggleAll() }
-                    Button(shelf.selection.isEmpty ? "เอาออกทั้งหมด" : "เอาออก") {
+                    Button(shelf.selection.count == shelf.items.count ? L("ไม่เลือก", "Deselect") : L("เลือกทั้งหมด", "Select all")) { shelf.toggleAll() }
+                    Button(shelf.selection.isEmpty ? L("เอาออกทั้งหมด", "Remove all") : L("เอาออก", "Remove")) {
                         shelf.remove(shelf.selection.isEmpty ? Set(shelf.items.map(\.id)) : shelf.selection)
                     }
-                    .help("เอาออกจากที่ฝากเท่านั้น ไฟล์ต้นฉบับไม่ถูกลบ")
+                    .help(L("เอาออกจากที่ฝากเท่านั้น ไฟล์ต้นฉบับไม่ถูกลบ", "Only removes it from here. The original file is not deleted."))
                 }
                 .font(.system(size: 11, weight: .medium)).buttonStyle(.plain)
                 ScrollView {
@@ -430,15 +464,18 @@ struct ShelfView: View {
                         ForEach(shelf.items) { ShelfCell(item: $0, shelf: shelf) }
                     }
                 }
-                Text(shelf.message ?? "ลากออกเพื่อย้าย · กด Option ค้างเพื่อคัดลอก · คลิกเพื่อเลือกหลายไฟล์")
-                    .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+            }
+            if let message = shelf.message {
+                Text(message).font(.system(size: 11)).foregroundStyle(.white.opacity(0.75)).padding(.bottom, shelf.items.isEmpty ? 10 : 0)
             }
         }
+        .padding(shelf.items.isEmpty ? 0 : 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 14).fill(.white.opacity(state.dropTargeted ? 0.16 : 0.06)))
         .overlay {
-            if state.dropTargeted {
-                RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-                    .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.08))).padding(-6).allowsHitTesting(false)
-            }
+            RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(.white.opacity(state.dropTargeted ? 0.9 : 0.22), style: StrokeStyle(lineWidth: state.dropTargeted ? 1.5 : 1, dash: [6, 4]))
+                .allowsHitTesting(false)
         }
     }
 }
@@ -452,22 +489,22 @@ private struct ShelfCell: View {
     var body: some View {
         let on = shelf.selection.contains(item.id)
         VStack(spacing: 4) {
-            Image(nsImage: shelf.thumbnails[item.id] ?? NSImage()).resizable().scaledToFit().frame(width: 48, height: 44)
+            Image(nsImage: shelf.thumbnails[item.id] ?? NSImage()).resizable().scaledToFit().frame(width: 44, height: 36)
             Text(item.url.lastPathComponent).font(.system(size: 10)).lineLimit(1).truncationMode(.middle)
         }
-        .padding(6).frame(maxWidth: .infinity)
+        .padding(5).frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(on ? 0.22 : hovering ? 0.1 : 0)))
         .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(theme.accent.opacity(on ? 0.8 : 0)))
         .opacity(item.exists ? 1 : 0.35)
         .overlay { FileDragArea(id: item.id, shelf: shelf) }
         .overlay(alignment: .topTrailing) {
-            if hovering { IconButton(icon: "xmark.circle.fill", label: "เอาออก", size: 13, box: 20) { shelf.remove([item.id]) } }
+            if hovering { IconButton(icon: "xmark.circle.fill", label: L("เอาออก", "Remove"), size: 13, box: 20) { shelf.remove([item.id]) } }
         }
         .onHover { hovering = $0 }
-        .help(item.exists ? item.path : "ไม่พบไฟล์นี้แล้ว: \(item.path)")
+        .help(item.exists ? L("\(item.path)\nลากออกเพื่อย้าย กด Option ค้างเพื่อคัดลอก", "\(item.path)\nDrag out to move, hold Option to copy") : L("ไม่พบไฟล์นี้แล้ว: \(item.path)", "File no longer found: \(item.path)"))
         .contextMenu {
-            Button("แสดงใน Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
-            Button("เอาออกจากที่ฝาก") { shelf.remove([item.id]) }
+            Button(L("แสดงใน Finder", "Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
+            Button(L("เอาออกจากที่ฝาก", "Remove from shelf")) { shelf.remove([item.id]) }
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)

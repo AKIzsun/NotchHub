@@ -13,6 +13,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/NotchHub "$APP/Contents/MacOS/"
 cp Info.plist "$APP/Contents/"
+cp -R Resources/*.lproj "$APP/Contents/Resources/"
 # /usr/bin/perl runs as arm64e on Apple silicon and x86_64 on Intel.
 clang -dynamiclib -fobjc-arc -O2 -arch arm64e -arch arm64 -arch x86_64 -mmacosx-version-min=14.0 \
     Helper/nowplaying.m -framework Foundation -o "$APP/Contents/Resources/nowplaying.dylib"

@@ -2,14 +2,25 @@ import NotchCore
 import ServiceManagement
 import SwiftUI
 
-enum SettingsPage: String, CaseIterable {
-    case color = "สี", size = "ขนาด", music = "Spotify", general = "ทั่วไป"
+enum SettingsPage: CaseIterable {
+    case color, size, music, calendar, general
+
+    var title: String {
+        switch self {
+        case .color: L("สี", "Colour")
+        case .size: L("ขนาด", "Size")
+        case .music: "Spotify"
+        case .calendar: L("ปฏิทิน", "Calendar")
+        case .general: L("ทั่วไป", "General")
+        }
+    }
 }
 
 struct SettingsView: View {
     @ObservedObject var state: NotchState
     @ObservedObject var media: MediaService
     @ObservedObject var spotify: SpotifyService
+    @ObservedObject var calendar: CalendarService
     /// The page to open on; remembers the last one used.
     static var firstPage = SettingsPage.color
     @State private var page = SettingsView.firstPage
@@ -20,17 +31,18 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 ForEach(SettingsPage.allCases, id: \.self) { p in
-                    Choice(title: p.rawValue, selected: page == p) { page = p; Self.firstPage = p }
+                    Choice(title: p.title, selected: page == p) { page = p; Self.firstPage = p }
                 }
                 Spacer()
                 if page == .color || page == .size {
-                    Button("คืนค่าเริ่มต้น", action: reset).buttonStyle(.plain).font(.system(size: 11, weight: .medium))
+                    Button(L("คืนค่าเริ่มต้น", "Reset"), action: reset).buttonStyle(.plain).font(.system(size: 11, weight: .medium))
                 }
             }
             switch page {
             case .color: color
             case .size: size
             case .music: music
+            case .calendar: calendars
             case .general: general
             }
             Spacer(minLength: 0)
@@ -53,7 +65,7 @@ struct SettingsView: View {
     // MARK: Pages
 
     @ViewBuilder private var color: some View {
-        row("ธีม") {
+        row(L("ธีม", "Theme")) {
             ForEach(ThemeChoice.allCases) { choice in
                 let t = choice.theme(cover: media.coverTheme), on = state.themeChoice == choice
                 Button { state.themeChoice = choice } label: {
@@ -70,28 +82,28 @@ struct SettingsView: View {
             }
             Text(state.themeChoice.name).foregroundStyle(.white.opacity(0.75)).padding(.leading, 4)
         }
-        row("ความใส") {
-            BarSlider(value: state.clarity, label: "ความใส", valueText: percent(state.clarity)) { state.clarity = $0 }
+        row(L("ความใส", "Clarity")) {
+            BarSlider(value: state.clarity, label: L("ความใส", "Clarity"), valueText: percent(state.clarity)) { state.clarity = $0 }
             value(percent(state.clarity))
         }
-        row("กระจก") {
-            Choice(title: "ฝ้า", selected: !state.clearGlass) { state.clearGlass = false }
-            Choice(title: "ใส", selected: state.clearGlass) { state.clearGlass = true }
-            Text(state.clearGlass ? "เห็นด้านหลังคมชัด" : "เบลอด้านหลัง").foregroundStyle(.white.opacity(0.75))
+        row(L("กระจก", "Glass")) {
+            Choice(title: L("ฝ้า", "Frosted"), selected: !state.clearGlass) { state.clearGlass = false }
+            Choice(title: L("ใส", "Clear"), selected: state.clearGlass) { state.clearGlass = true }
+            Text(state.clearGlass ? L("เห็นด้านหลังคมชัด", "Shows what is behind sharply") : L("เบลอด้านหลัง", "Blurs what is behind")).foregroundStyle(.white.opacity(0.75))
         }
         if reduceTransparency {
-            Text("macOS เปิด “ลดความโปร่งใส” อยู่ แถบจึงเป็นสีทึบ").font(.system(size: 11)).foregroundStyle(.white.opacity(0.75))
+            Text(L("macOS เปิด “ลดความโปร่งใส” อยู่ แถบจึงเป็นสีทึบ", "“Reduce transparency” is on in macOS, so the bar is solid")).font(.system(size: 11)).foregroundStyle(.white.opacity(0.75))
         }
     }
 
     @ViewBuilder private var size: some View {
         let bar = state.collapsedSize(hasMedia: false)
-        slider("กว้าง", $state.barWidth, NotchState.barWidths, text: "\(Int(bar.width))")
-        slider("สูง", $state.barScale, NotchState.barScales, text: "\(Int(bar.height))")
+        slider(L("กว้าง", "Width"), $state.barWidth, NotchState.barWidths, text: "\(Int(bar.width))")
+        slider(L("สูง", "Height"), $state.barScale, NotchState.barScales, text: "\(Int(bar.height))")
         // Applied on release: resizing while dragging would move the slider under the pointer.
-        slider("ตอนขยาย", $state.panelScale, NotchState.panelScales, text: percent(state.panelScale), live: false)
+        slider(L("ตอนขยาย", "Open size"), $state.panelScale, NotchState.panelScales, text: percent(state.panelScale), live: false)
         HStack(alignment: .top, spacing: 10) {
-            Text("ตัวอย่างแถบตอนหุบ").font(.system(size: 11)).foregroundStyle(.white.opacity(0.75))
+            Text(L("ตัวอย่างแถบตอนหุบ", "Closed bar preview")).font(.system(size: 11)).foregroundStyle(.white.opacity(0.75))
             NotchShape(bottom: 9, flare: 5).fill(.white.opacity(0.28))
                 .frame(width: bar.width, height: bar.height)
                 .frame(maxWidth: .infinity)
@@ -111,9 +123,9 @@ struct SettingsView: View {
             Spacer(minLength: 0)
             switch spotify.status {
             case .notInstalled: EmptyView()
-            case .off: Choice(title: "เชื่อมต่อ", selected: true) { spotify.link() }
-            case .closed: Choice(title: "เปิด Spotify", selected: true) { spotify.link() }
-            case .denied: Choice(title: "ตั้งค่าสิทธิ์", selected: true) { spotify.openPermissionSettings() }
+            case .off: Choice(title: L("เชื่อมต่อ", "Connect"), selected: true) { spotify.link() }
+            case .closed: Choice(title: L("เปิด Spotify", "Open Spotify"), selected: true) { spotify.link() }
+            case .denied: Choice(title: L("ตั้งค่าสิทธิ์", "Open Settings"), selected: true) { spotify.openPermissionSettings() }
             case .idle, .connected: EmptyView()
             }
         }
@@ -121,29 +133,58 @@ struct SettingsView: View {
         .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.1)))
         if spotify.linked {
             HStack {
-                Text("ถ้ามีวิดีโอหรือเสียงอื่นเล่นอยู่ขณะ Spotify หยุด แถบจะสลับไปคุมอันนั้นให้")
+                Text(L("ปกติแสดงเพลงจาก Spotify ถ้ากำลังเล่น YouTube หรือสื่ออื่นอยู่ จะสลับไปอันนั้นให้", "Shows Spotify by default. Switches to YouTube or anything else while it is playing."))
                     .font(.system(size: 11)).foregroundStyle(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
                 Spacer()
-                Choice(title: "ยกเลิกการเชื่อมต่อ", selected: false) { spotify.unlink() }
+                Choice(title: L("ยกเลิกการเชื่อมต่อ", "Disconnect"), selected: false) { spotify.unlink() }
             }
         }
     }
 
     private var spotifyText: (String, String) {
         switch spotify.status {
-        case .notInstalled: ("ไม่พบ Spotify", "ติดตั้งแอป Spotify บนเครื่องนี้ก่อน")
-        case .off: ("เชื่อมต่อกับ Spotify", "คุมแอป Spotify ในเครื่องนี้โดยตรง พร้อมปุ่มสุ่มและเล่นซ้ำ macOS จะถามสิทธิ์ในครั้งแรก")
-        case .closed: ("Spotify ปิดอยู่", "เชื่อมต่อไว้แล้ว เปิด Spotify เมื่อไรจะใช้ได้ทันที")
-        case .idle: ("เชื่อมต่อแล้ว", "ยังไม่ได้เลือกเพลงใน Spotify")
-        case .connected: ("เชื่อมต่อแล้ว", spotify.state.map { "\($0.title) · \($0.artist)" } ?? "")
-        case .denied: ("ยังไม่ได้รับสิทธิ์", "เปิดสวิตช์ Spotify ใต้ชื่อ NotchHub ในหน้า Automation")
+        case .notInstalled: (L("ไม่พบ Spotify", "Spotify not found"), L("ติดตั้งแอป Spotify บนเครื่องนี้ก่อน", "Install the Spotify app on this Mac first"))
+        case .off: (L("เชื่อมต่อกับ Spotify", "Connect to Spotify"), L("คุมแอป Spotify ในเครื่องนี้โดยตรง พร้อมปุ่มสุ่มและเล่นซ้ำ macOS จะถามสิทธิ์ในครั้งแรก", "Controls the Spotify app on this Mac, with shuffle and repeat. macOS asks for permission the first time."))
+        case .closed: (L("Spotify ปิดอยู่", "Spotify is closed"), L("เชื่อมต่อไว้แล้ว เปิด Spotify เมื่อไรจะใช้ได้ทันที", "Connected. It works as soon as Spotify opens."))
+        case .idle: (L("เชื่อมต่อแล้ว", "Connected"), L("ยังไม่ได้เลือกเพลงใน Spotify", "No song is selected in Spotify"))
+        case .connected: (L("เชื่อมต่อแล้ว", "Connected"), spotify.state.map { "\($0.title) · \($0.artist)" } ?? "")
+        case .denied: (L("ยังไม่ได้รับสิทธิ์", "Permission needed"), L("เปิดสวิตช์ Spotify ใต้ชื่อ NotchHub ในหน้า Automation", "Turn on Spotify under NotchHub on the Automation page"))
+        }
+    }
+
+    @ViewBuilder private var calendars: some View {
+        if calendar.access == .allowed {
+            Text(L("ใช้บัญชีที่เพิ่มไว้ใน macOS เลือกได้ว่าจะแสดงนัดจากบัญชีไหน", "Uses the accounts added in macOS. Choose which ones to show.")).foregroundStyle(.white.opacity(0.75))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(calendar.accounts) { account in
+                        Toggle(account.name, isOn: Binding(get: { calendar.isShown(account) }, set: { calendar.setShown(account, $0) }))
+                            .toggleStyle(.checkbox)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Choice(title: L("เพิ่มบัญชี Google", "Add Google account"), selected: !calendar.hasOnlineAccount, action: calendar.addAccount)
+        } else {
+            Text(calendar.access == .denied ? L("เปิดสิทธิ์ “เข้าถึงทั้งหมด” ให้ NotchHub ในหน้าตั้งค่าของ macOS", "Give NotchHub “Full Access” in macOS System Settings")
+                                            : L("แสดงนัดจาก Google ผ่านบัญชีที่เพิ่มไว้ใน macOS แอปอ่านอย่างเดียว ไม่แก้ไขนัด", "Shows Google events through the account added in macOS. Read-only: it never changes events."))
+                .foregroundStyle(.white.opacity(0.75))
+            Choice(title: calendar.access == .denied ? L("ตั้งค่าสิทธิ์", "Open Settings") : L("เชื่อมต่อ", "Connect"), selected: true, action: calendar.connect)
         }
     }
 
     @ViewBuilder private var general: some View {
-        LoginToggle().toggleStyle(.checkbox).padding(.top, 6)
+        HStack(spacing: 6) {
+            // Both words, so the switch can be found from either language.
+            Text("ภาษา / Language").font(.system(size: 12, weight: .semibold)).padding(.trailing, 6)
+            ForEach(Language.allCases, id: \.self) { language in
+                Choice(title: language.name, selected: state.language == language) { state.language = language }
+            }
+        }
+        .padding(.top, 6)
+        LoginToggle().toggleStyle(.checkbox)
         Button { NSApp.terminate(nil) } label: {
-            Text("ออกจาก NotchHub").font(.system(size: 12, weight: .semibold))
+            Text(L("ออกจาก NotchHub", "Quit NotchHub")).font(.system(size: 12, weight: .semibold))
                 .padding(.horizontal, 12).frame(height: 26).background(Capsule().fill(.white.opacity(0.18))).contentShape(Capsule())
         }
         .buttonStyle(.plain)

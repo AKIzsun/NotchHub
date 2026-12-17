@@ -104,7 +104,7 @@ final class MediaService: ObservableObject {
         // Until the cover is downloaded, macOS often already has it.
         let sameTrack = system?.bundleID == SpotifyState.bundleID && system?.title == spotify.state?.title
         let art = spotify.art ?? (sameTrack ? system?.art : nil)
-        show(NowPlaying.choose(system: system, spotify: spotify.state?.nowPlaying(art: art)))
+        show(NowPlaying.choose(system: system, spotify: spotify.state?.nowPlaying(art: art), shown: current))
     }
 
     private func show(_ new: NowPlaying?) {

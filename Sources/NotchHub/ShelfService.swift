@@ -84,7 +84,7 @@ final class ShelfService: NSObject, ObservableObject, NSDraggingSource {
                         self.shelf.add([url])
                         self.refresh()
                     } else if !(fallback.map(self.addImage) ?? false) {
-                        self.message = "รับไฟล์นี้ไม่สำเร็จ ลองบันทึกลงเครื่องก่อนแล้วลากมาใหม่"
+                        self.message = L("รับไฟล์นี้ไม่สำเร็จ ลองบันทึกลงเครื่องก่อนแล้วลากมาใหม่", "Could not receive this file. Save it first, then drag it here.")
                     }
                 }
             }
@@ -97,7 +97,7 @@ final class ShelfService: NSObject, ObservableObject, NSDraggingSource {
         format.dateFormat = "yyyy-MM-dd HH.mm.ss"
         let url = shelf.newFileURL(named: "Image \(format.string(from: Date())).png")
         do { try png.write(to: url) } catch {
-            message = "บันทึกรูปไม่สำเร็จ"
+            message = L("บันทึกรูปไม่สำเร็จ", "Could not save the image")
             return false
         }
         shelf.add([url])

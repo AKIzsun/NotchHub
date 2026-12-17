@@ -8,9 +8,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("NotchHub", isDirectory: true)
         let clipboard = ClipboardService(directory: support)
-        controller = NotchController(media: media, volume: VolumeService(), clipboard: clipboard, shelf: ShelfService(directory: support))
+        let calendar = CalendarService()
+        controller = NotchController(media: media, volume: VolumeService(), clipboard: clipboard, shelf: ShelfService(directory: support), calendar: calendar)
         media.start()
         clipboard.start()
+        calendar.start()
     }
 
     func applicationWillTerminate(_ notification: Notification) { media.stop() }

@@ -1,16 +1,19 @@
-# NotchHub: แบบแอป
+# NotchHub: design
 
-แถบทรง notch ที่ขอบบนกลางจอ ชี้เมาส์แล้วขยายเป็น 3 แท็บ: สื่อ / Clipboard / ฝากไฟล์
+A notch-shaped bar at the top centre of the screen. Point at it and it opens into one page: media and the file shelf are always there; calendar, clipboard and settings open from buttons on the right.
 
-## ข้อกำหนด
-- สื่อ: ปก ชื่อ เล่น/หยุด ข้าม เลื่อนเวลา ปรับเสียงเครื่อง
-- Clipboard: ข้อความ รูป ไฟล์ เก็บ 1/2/4/8/16/30 ชม. เก็บในเครื่องเท่านั้น ข้ามข้อมูลที่ทำเครื่องหมายว่าเป็นความลับ
-- ฝากไฟล์: เก็บแค่ตำแหน่งไฟล์ ไฟล์จริงอยู่ที่เดิมจนกว่าจะลากออก Finder เป็นคนย้าย/คัดลอก แอปไม่ย้ายไฟล์เอง
+## Requirements
+- Media: cover, title, play/pause, skip, seek, system volume.
+- Which media shows: anything playing outside Spotify comes first, otherwise Spotify. A video paused while on screen stays until Spotify plays.
+- Calendar: each day's Google events, read-only.
+- Clipboard: text, images and files for 1/2/4/8/16/30 hours, stored on this Mac only. Skips data marked as secret.
+- File shelf: stores only file locations. Files stay in place until dragged out, and Finder does the move or copy, not the app.
+- Languages: Thai and English, switched in the app. Both texts sit side by side in the code as `L("ไทย", "English")`.
 
-## แนวทางที่เลือก
-- Swift + AppKit/SwiftUI (ไม่ใช้ Electron เพราะหนักและลากไฟล์แบบย้ายไม่ได้ดี)
-- อ่านสื่อผ่าน MediaRemote: macOS 15.4+ ให้อ่านได้เฉพาะโปรแกรมของระบบ จึงโหลด Helper/nowplaying.m ใน /usr/bin/perl
-  ส่วนคำสั่งเล่น/หยุด/เลื่อนส่งจากแอปตรงๆ ได้ ทั้งหมดนี้เป็น API ภายในของ Apple และอาจเปลี่ยนเมื่ออัปเดต macOS
-- Clipboard: macOS ถามสิทธิ์ก่อนอ่าน แอปจึงไม่อ่านเองจนกว่าผู้ใช้จะอนุญาต
-- Spotify: สั่งผ่าน AppleScript ใน osascript แยก process เพื่อไม่ให้หน้าต่างขอสิทธิ์ทำให้แถบค้าง ไม่ต้องล็อกอินบัญชี
-- กระจก: ขอบบนของ Liquid Glass ถูกดันพ้นจอ เพื่อให้แถบดูติดกับขอบจอ
+## Choices
+- Swift with AppKit and SwiftUI. Electron is heavy and does not support moving files by drag well.
+- Reading media goes through MediaRemote. Since macOS 15.4 only system programs may read it, so `Helper/nowplaying.m` is loaded into `/usr/bin/perl`. Play, pause and seek can be sent from the app itself. All of this is private Apple API and may change with macOS updates.
+- Clipboard: macOS asks before an app reads it, so the app reads nothing until the user allows it.
+- Spotify: AppleScript in a separate `osascript` process, so a waiting permission prompt never freezes the bar. No account login.
+- Calendar: EventKit, using accounts added in macOS, instead of calling Google's API. No client ID is needed and no token is stored.
+- Glass: the top rim of the Liquid Glass is pushed off-screen, so the bar looks attached to the edge.

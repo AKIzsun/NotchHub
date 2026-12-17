@@ -54,10 +54,12 @@ public struct SpotifyState: Equatable {
 }
 
 public extension NowPlaying {
-    /// Spotify wins unless something else is playing while Spotify is not.
-    static func choose(system: NowPlaying?, spotify: NowPlaying?) -> NowPlaying? {
+    /// Anything else that is playing wins; otherwise Spotify shows.
+    /// A video paused while on screen stays (`shown`), so it can be resumed, until Spotify plays.
+    static func choose(system: NowPlaying?, spotify: NowPlaying?, shown: NowPlaying? = nil) -> NowPlaying? {
         guard let spotify else { return system }
-        if !spotify.isPlaying, let system, system.isPlaying, system.bundleID != SpotifyState.bundleID { return system }
-        return spotify
+        guard let system, system.bundleID != SpotifyState.bundleID else { return spotify }
+        if system.isPlaying { return system }
+        return !spotify.isPlaying && shown?.bundleID == system.bundleID ? system : spotify
     }
 }
