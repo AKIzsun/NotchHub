@@ -123,7 +123,7 @@ final class SpotifyService: ObservableObject {
             let output = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             let problem = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             p.waitUntilExit()
-            if !problem.isEmpty { NSLog("NotchHub: Spotify: %@", problem) }
+            if !problem.isEmpty { NSLog("Notchy: Spotify: %@", problem) }
             DispatchQueue.main.async { done(output, problem.contains("-1743")) }
         }
     }

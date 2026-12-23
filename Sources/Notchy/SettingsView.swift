@@ -178,7 +178,7 @@ struct SettingsView: View {
         case .closed: (L("Spotify ปิดอยู่", "Spotify is closed"), L("เชื่อมต่อไว้แล้ว เปิด Spotify เมื่อไรจะใช้ได้ทันที", "Connected. It works as soon as Spotify opens."))
         case .idle: (L("เชื่อมต่อแล้ว", "Connected"), L("ยังไม่ได้เลือกเพลงใน Spotify", "No song is selected in Spotify"))
         case .connected: (L("เชื่อมต่อแล้ว", "Connected"), spotify.state.map { "\($0.title) · \($0.artist)" } ?? "")
-        case .denied: (L("ยังไม่ได้รับสิทธิ์", "Permission needed"), L("เปิดสวิตช์ Spotify ใต้ชื่อ NotchHub ในหน้า Automation", "Turn on Spotify under NotchHub on the Automation page"))
+        case .denied: (L("ยังไม่ได้รับสิทธิ์", "Permission needed"), L("เปิดสวิตช์ Spotify ใต้ชื่อ Notchy ในหน้า Automation", "Turn on Spotify under Notchy on the Automation page"))
         }
     }
 
@@ -196,7 +196,7 @@ struct SettingsView: View {
             }
             Choice(title: L("เพิ่มบัญชี Google", "Add Google account"), selected: !calendar.hasOnlineAccount, action: calendar.addAccount)
         } else {
-            Text(calendar.access == .denied ? L("เปิดสิทธิ์ “เข้าถึงทั้งหมด” ให้ NotchHub ในหน้าตั้งค่าของ macOS", "Give NotchHub “Full Access” in macOS System Settings")
+            Text(calendar.access == .denied ? L("เปิดสิทธิ์ “เข้าถึงทั้งหมด” ให้ Notchy ในหน้าตั้งค่าของ macOS", "Give Notchy “Full Access” in macOS System Settings")
                                             : L("แสดงนัดจาก Google ผ่านบัญชีที่เพิ่มไว้ใน macOS แอปอ่านอย่างเดียว ไม่แก้ไขนัด", "Shows Google events through the account added in macOS. Read-only: it never changes events."))
                 .foregroundStyle(.white.opacity(0.75))
             Choice(title: calendar.access == .denied ? L("ตั้งค่าสิทธิ์", "Open Settings") : L("เชื่อมต่อ", "Connect"), selected: true, action: calendar.connect)
@@ -214,7 +214,7 @@ struct SettingsView: View {
         .padding(.top, 6)
         LoginToggle().toggleStyle(.checkbox)
         Button { NSApp.terminate(nil) } label: {
-            Text(L("ออกจาก NotchHub", "Quit NotchHub")).font(.system(size: 12, weight: .semibold))
+            Text(L("ออกจาก Notchy", "Quit Notchy")).font(.system(size: 12, weight: .semibold))
                 .padding(.horizontal, 12).frame(height: 26).background(Capsule().fill(.white.opacity(0.18))).contentShape(Capsule())
         }
         .buttonStyle(.plain)

@@ -56,7 +56,7 @@ final class CalendarService: ObservableObject {
         guard access == .notAsked else { return openSettings("com.apple.settings.PrivacySecurity.extension?Privacy_Calendars") }
         NSApp.activate()
         store.requestFullAccessToEvents { [weak self] _, error in
-            if let error { NSLog("NotchHub: calendar: %@", error.localizedDescription) }
+            if let error { NSLog("Notchy: calendar: %@", error.localizedDescription) }
             DispatchQueue.main.async { self?.store.reset(); self?.refresh() }
         }
     }

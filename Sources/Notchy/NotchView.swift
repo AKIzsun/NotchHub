@@ -147,7 +147,7 @@ struct LoginToggle: View {
     var body: some View {
         Toggle(L("เปิดเมื่อเข้าสู่ระบบ", "Open at login"), isOn: Binding(get: { opensAtLogin }, set: { on in
             do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch {
-                NSLog("NotchHub: login item: %@", error.localizedDescription)
+                NSLog("Notchy: login item: %@", error.localizedDescription)
             }
             opensAtLogin = SMAppService.mainApp.status == .enabled
         }))
@@ -158,7 +158,7 @@ private struct SettingsItems: View {
     var body: some View {
         LoginToggle()
         Divider()
-        Button(L("ออกจาก NotchHub", "Quit NotchHub")) { NSApp.terminate(nil) }
+        Button(L("ออกจาก Notchy", "Quit Notchy")) { NSApp.terminate(nil) }
     }
 }
 
@@ -349,7 +349,7 @@ struct ClipboardView: View {
 
     private var permission: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(L("ต้องเลือก “อนุญาต” ให้ NotchHub ในหน้าตั้งค่าก่อน จึงจะเก็บประวัติได้", "Choose “Allow” for NotchHub in System Settings to keep history"))
+            Text(L("ต้องเลือก “อนุญาต” ให้ Notchy ในหน้าตั้งค่าก่อน จึงจะเก็บประวัติได้", "Choose “Allow” for Notchy in System Settings to keep history"))
                 .font(.system(size: 11)).fixedSize(horizontal: false, vertical: true)
             Choice(title: L("ตั้งค่าสิทธิ์", "Open Settings"), selected: true) { clipboard.requestAccess() }
         }

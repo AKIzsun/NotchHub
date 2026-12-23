@@ -36,7 +36,7 @@ final class ClipboardService: ObservableObject {
 
     func start() {
         updateAccess()
-        NSLog("NotchHub: clipboard access %@", String(describing: access))
+        NSLog("Notchy: clipboard access %@", String(describing: access))
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.poll() }
         timer.tolerance = 0.1
         RunLoop.main.add(timer, forMode: .common)

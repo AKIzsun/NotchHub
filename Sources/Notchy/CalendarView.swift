@@ -11,7 +11,7 @@ struct CalendarView: View {
         case .notAsked:
             ask(L("เชื่อมปฏิทิน Google", "Connect Google Calendar"), L("ดูนัดแต่ละวันได้จากตรงนี้ macOS จะถามสิทธิ์อ่านปฏิทิน", "See each day’s events here. macOS will ask for calendar access."), L("เชื่อมต่อ", "Connect"), calendar.connect)
         case .denied:
-            ask(L("ยังอ่านปฏิทินไม่ได้", "Can’t read the calendar"), L("เปิดสิทธิ์ “เข้าถึงทั้งหมด” ให้ NotchHub ในหน้าตั้งค่า", "Give NotchHub “Full Access” in System Settings"), L("ตั้งค่าสิทธิ์", "Open Settings"), calendar.connect)
+            ask(L("ยังอ่านปฏิทินไม่ได้", "Can’t read the calendar"), L("เปิดสิทธิ์ “เข้าถึงทั้งหมด” ให้ Notchy ในหน้าตั้งค่า", "Give Notchy “Full Access” in System Settings"), L("ตั้งค่าสิทธิ์", "Open Settings"), calendar.connect)
         }
     }
 

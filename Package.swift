@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "NotchHub",
+    name: "Notchy",
     platforms: [.macOS(.v14)],
     targets: [
         .target(name: "NotchCore"),
-        .executableTarget(name: "NotchHub", dependencies: ["NotchCore"]),
+        .executableTarget(name: "Notchy", dependencies: ["NotchCore"]),
         .testTarget(name: "NotchCoreTests", dependencies: ["NotchCore"]),
     ],
     swiftLanguageModes: [.v5]

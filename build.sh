@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds build/NotchHub.app. Xcode is not needed, only the Command Line Tools.
+# Builds build/Notchy.app. Xcode is not needed, only the Command Line Tools.
 set -eu
 cd "$(dirname "$0")"
 # In the macOS 27 SDK, SwiftUI's @State needs a compiler plugin that only ships with Xcode.
@@ -10,10 +10,10 @@ fi
 # UNIVERSAL=1 builds for Apple silicon and Intel, otherwise only for this Mac.
 set -- -c release ${UNIVERSAL:+--arch arm64 --arch x86_64}
 swift build "$@"
-APP=build/NotchHub.app
+APP=build/Notchy.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$(swift build "$@" --show-bin-path)/NotchHub" "$APP/Contents/MacOS/"
+cp "$(swift build "$@" --show-bin-path)/Notchy" "$APP/Contents/MacOS/"
 cp Info.plist "$APP/Contents/"
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
 # /usr/bin/perl runs as arm64e on Apple silicon and x86_64 on Intel.

@@ -3,7 +3,7 @@ import AppKit
 import NotchCore
 import SwiftUI
 
-/// `NotchHub --self-check <folder> [pages|settings|colors|drags|window]` draws the screens to PNG, drops test files on the shelf,
+/// `Notchy --self-check <folder> [pages|settings|colors|drags|window]` draws the screens to PNG, drops test files on the shelf,
 /// drags the sliders and opens and closes the window. Uses throwaway data and never touches the real history, shelf or settings.
 enum SelfCheck {
     /// Kept in the output folder, because the usual place holds the real settings.

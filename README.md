@@ -1,4 +1,4 @@
-# NotchHub
+# Notchy
 
 English · [ไทย](README.th.md)
 
@@ -19,25 +19,25 @@ Everything is on one page: media at the top, a large file shelf below, and the f
 
 For Macs with Apple silicon or Intel and macOS 14 or later. Liquid Glass needs macOS 26; older versions get an ordinary blur.
 
-1. Download **NotchHub.zip** from the [latest release](https://github.com/AKIzsun/NotchHub/releases/latest), under Assets.
-2. Open the zip and drag **NotchHub** to your **Applications** folder. Safari may have opened the zip for you already.
+1. Download **Notchy.zip** from the [latest release](https://github.com/AKIzsun/Notchy/releases/latest), under Assets.
+2. Open the zip and drag **Notchy** to your **Applications** folder. Safari may have opened the zip for you already.
 3. Open **Terminal**, paste this line and press Return:
 
    ```bash
-   xattr -dr com.apple.quarantine /Applications/NotchHub.app
+   xattr -dr com.apple.quarantine /Applications/Notchy.app
    ```
 
-   macOS blocks downloaded apps that Apple has not checked, and NotchHub has not been. This line lifts the block for this one app. Use it only for a copy from this page.
-4. Open NotchHub from Applications. There is no Dock icon. A small bar appears at the top centre of the screen; point at it and it opens.
+   macOS blocks downloaded apps that Apple has not checked, and Notchy has not been. This line lifts the block for this one app. Use it only for a copy from this page.
+4. Open Notchy from Applications. There is no Dock icon. A small bar appears at the top centre of the screen; point at it and it opens.
 
 To start it with your Mac, press the gear and turn on General > Open at login.
 
-**Without Terminal:** open NotchHub once and press Done on the warning, not Move to Trash. Then go to System Settings > Privacy & Security, scroll down and press Open Anyway. The button stays for about an hour. If the music area does not work afterwards, use the line above.
+**Without Terminal:** open Notchy once and press Done on the warning, not Move to Trash. Then go to System Settings > Privacy & Security, scroll down and press Open Anyway. The button stays for about an hour. If the music area does not work afterwards, use the line above.
 
 ## Connect Google Calendar
 
 1. Add your Google account in System Settings > Internet Accounts and turn on Calendars.
-2. Press Connect in NotchHub's calendar column and allow full calendar access.
+2. Press Connect in Notchy's calendar column and allow full calendar access.
 
 Choose which accounts to show in Settings > Calendar.
 
@@ -49,22 +49,22 @@ Choose which accounts to show in Settings > Calendar.
 
 ## Update or remove
 
-Quit first: press the gear, then General > Quit NotchHub.
+Quit first: press the gear, then General > Quit Notchy.
 
-- **Update:** repeat the install steps and replace the old copy. macOS may ask for the permissions again.
-- **Remove:** before you quit, drag anything you still need off the shelf. Images from web pages and files from some apps may exist only there. Then delete NotchHub from Applications, and the folder `~/Library/Application Support/NotchHub`, which holds those files and the clipboard history.
+- **Update:** repeat the install steps and replace the old copy. macOS may ask for the permissions again. If you still have NotchHub, this app's old name, quit it and delete it from Applications. Notchy keeps its settings and history.
+- **Remove:** before you quit, drag anything you still need off the shelf. Images from web pages and files from some apps may exist only there. Then delete Notchy from Applications, and the folder `~/Library/Application Support/NotchHub`, which holds those files and the clipboard history. The folder still has the app's old name.
 
 ## Build from source
 
 You need the Command Line Tools with the macOS 26 SDK (`xcode-select --install`). Xcode is not needed.
 
 ```bash
-git clone https://github.com/AKIzsun/NotchHub.git
-cd NotchHub
+git clone https://github.com/AKIzsun/Notchy.git
+cd Notchy
 ./build.sh
 ```
 
-Then move `build/NotchHub.app` to Applications and open it. macOS does not block apps built on the same Mac.
+Then move `build/Notchy.app` to Applications and open it. macOS does not block apps built on the same Mac.
 
 The script signs the app with the Apple Development certificate on your Mac. Without one it signs ad-hoc, and macOS asks for permissions again after every build.
 

@@ -91,7 +91,7 @@ final class MediaService: ObservableObject {
             let line = Data(buffer[buffer.startIndex..<end])
             buffer = Data(buffer[(end + 1)...])
             guard let update = NowPlayingUpdate.parse(line) else {
-                NSLog("NotchHub: unreadable now-playing line (%d bytes)", line.count)
+                NSLog("Notchy: unreadable now-playing line (%d bytes)", line.count)
                 continue
             }
             failures = 0

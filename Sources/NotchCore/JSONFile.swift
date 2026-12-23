@@ -19,7 +19,7 @@ struct JSONFile<Value: Codable> {
             try JSONEncoder().encode(value).write(to: url, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         } catch {
-            NSLog("NotchHub: could not save %@: %@", url.lastPathComponent, error.localizedDescription)
+            NSLog("Notchy: could not save %@: %@", url.lastPathComponent, error.localizedDescription)
         }
     }
 }

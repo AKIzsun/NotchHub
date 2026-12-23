@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let media = MediaService()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // The folder keeps the app's old name, so the history and the shelf survive the rename.
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("NotchHub", isDirectory: true)
         let clipboard = ClipboardService(directory: support)

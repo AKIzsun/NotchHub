@@ -1,4 +1,4 @@
-# NotchHub: design
+# Notchy: design
 
 A notch-shaped bar at the top centre of the screen. Point at it and it opens into one page: media and the file shelf are always there; calendar, clipboard and settings open from buttons on the right.
 
@@ -20,3 +20,4 @@ A notch-shaped bar at the top centre of the screen. Point at it and it opens int
 - Own colours: three sliders on the settings page instead of the macOS colour picker, because the panel closes when the pointer leaves it. Brightness stops at the point where white text would get hard to read on the solid panel (contrast below 4.5:1). On glass the text keeps its shadow, as with the other themes.
 - Open size: changes while the slider is dragged. The slider moves along with the panel, so the size is worked out from where the pointer is on the screen. The window stays at its largest until the slider is let go, which keeps the panel steady.
 - Releases: built in a fresh clone with `UNIVERSAL=1 SIGN_IDENTITY=- ./build.sh`, then zipped with `ditto -c -k --keepParent`. Signed ad-hoc, because a development certificate contains the developer's name and does not stop macOS from blocking a download. Only notarization does, and that needs Apple's paid developer programme.
+- Name: the app was called NotchHub up to 2.1. The bundle ID (`local.notchhub.app`) and the data folder keep that name, so settings, permissions and history carry over.
