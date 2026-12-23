@@ -52,11 +52,11 @@
 ปิดแอปก่อน: กดรูปเฟือง แล้วเลือก ทั่วไป > ออกจาก NotchHub
 
 - **อัปเดต:** ทำตามขั้นตอนติดตั้งอีกครั้งแล้วแทนที่ตัวเก่า macOS อาจถามสิทธิ์ใหม่
-- **ลบออก:** ลบ NotchHub ใน Applications และโฟลเดอร์ `~/Library/Application Support/NotchHub` ซึ่งเก็บประวัติ clipboard
+- **ลบออก:** ก่อนปิดแอป ให้ลากไฟล์ที่ยังต้องใช้ออกจากที่ฝากไฟล์ เพราะรูปจากหน้าเว็บและไฟล์จากบางแอปอาจมีอยู่แค่ในนั้น จากนั้นลบ NotchHub ใน Applications และโฟลเดอร์ `~/Library/Application Support/NotchHub` ซึ่งเก็บไฟล์เหล่านั้นกับประวัติ clipboard
 
 ## สร้างจากโค้ดเอง
 
-ต้องมี Command Line Tools ที่มี SDK ของ macOS 26 ขึ้นไป (`xcode-select --install`) ไม่ต้องลง Xcode
+ต้องมี Command Line Tools ที่มี SDK ของ macOS 26 (`xcode-select --install`) ไม่ต้องลง Xcode
 
 ```bash
 git clone https://github.com/AKIzsun/NotchHub.git

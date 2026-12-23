@@ -52,11 +52,11 @@ Choose which accounts to show in Settings > Calendar.
 Quit first: press the gear, then General > Quit NotchHub.
 
 - **Update:** repeat the install steps and replace the old copy. macOS may ask for the permissions again.
-- **Remove:** delete NotchHub from Applications, and the folder `~/Library/Application Support/NotchHub`, which holds the clipboard history.
+- **Remove:** before you quit, drag anything you still need off the shelf. Images from web pages and files from some apps may exist only there. Then delete NotchHub from Applications, and the folder `~/Library/Application Support/NotchHub`, which holds those files and the clipboard history.
 
 ## Build from source
 
-You need the Command Line Tools with the macOS 26 SDK or later (`xcode-select --install`). Xcode is not needed.
+You need the Command Line Tools with the macOS 26 SDK (`xcode-select --install`). Xcode is not needed.
 
 ```bash
 git clone https://github.com/AKIzsun/NotchHub.git
