@@ -1,4 +1,5 @@
 import AppKit
+import NotchCore
 import SwiftUI
 
 /// `base` is dark enough for white text; `accent` is light enough for black text.
@@ -7,6 +8,7 @@ struct Theme: Equatable {
     var accent: Color
 
     static let black = Theme(base: .black, accent: .white)
+    static let graphite = Theme(base: Color(white: 0.2), accent: Color(white: 0.9))
 
     init(base: Color, accent: Color) {
         self.base = base
@@ -17,10 +19,19 @@ struct Theme: Equatable {
         base = Color(hue: hue, saturation: 0.75 * saturation, brightness: 0.22)
         accent = Color(hue: hue, saturation: 0.42 * saturation, brightness: 1)
     }
+
+    init(_ color: MixedColor) {
+        base = Color(color.base)
+        accent = Color(color.accent)
+    }
+}
+
+extension Color {
+    init(_ c: RGB) { self.init(.sRGB, red: c.red, green: c.green, blue: c.blue) }
 }
 
 enum ThemeChoice: String, CaseIterable, Identifiable {
-    case black, graphite, blue, purple, pink, red, orange, green, cover
+    case black, graphite, blue, purple, pink, red, orange, green, cover, custom
     var id: String { rawValue }
 
     var name: String {
@@ -34,13 +45,17 @@ enum ThemeChoice: String, CaseIterable, Identifiable {
         case .orange: L("ส้ม", "Orange")
         case .green: L("เขียว", "Green")
         case .cover: L("ตามปกเพลง", "Match cover")
+        case .custom: L("สีผสมเอง", "Custom")
         }
     }
 
-    func theme(cover: Theme?) -> Theme {
+    /// Marks the themes whose colour can change.
+    var icon: String? { self == .cover ? "music.note" : self == .custom ? "slider.horizontal.3" : nil }
+
+    func theme(cover: Theme?, custom: MixedColor) -> Theme {
         switch self {
         case .black: .black
-        case .graphite: Theme(base: Color(white: 0.2), accent: Color(white: 0.9))
+        case .graphite: .graphite
         case .blue: Theme(hue: 0.6)
         case .purple: Theme(hue: 0.74)
         case .pink: Theme(hue: 0.91)
@@ -48,6 +63,7 @@ enum ThemeChoice: String, CaseIterable, Identifiable {
         case .orange: Theme(hue: 0.07)
         case .green: Theme(hue: 0.39)
         case .cover: cover ?? .black
+        case .custom: Theme(custom)
         }
     }
 }
@@ -76,7 +92,7 @@ extension Theme {
             saturation[bin] += w * s
         }
         let best = weight.indices.max { weight[$0] < weight[$1] }!
-        guard weight[best] > Double(side * side) * 0.02 else { return ThemeChoice.graphite.theme(cover: nil) }
+        guard weight[best] > Double(side * side) * 0.02 else { return .graphite }
         var hue = atan2(y[best], x[best]) / (2 * .pi)
         if hue < 0 { hue += 1 }
         return Theme(hue: hue, saturation: min(1, 0.4 + saturation[best] / weight[best]))

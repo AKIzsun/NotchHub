@@ -7,11 +7,13 @@ if [ -z "${SDKROOT:-}" ] && ! xcodebuild -version >/dev/null 2>&1; then
     SDK="$(xcode-select -p)/SDKs/MacOSX26.5.sdk"
     if [ -d "$SDK" ]; then export SDKROOT="$SDK"; fi
 fi
-swift build -c release
+# UNIVERSAL=1 builds for Apple silicon and Intel, otherwise only for this Mac.
+set -- -c release ${UNIVERSAL:+--arch arm64 --arch x86_64}
+swift build "$@"
 APP=build/NotchHub.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/NotchHub "$APP/Contents/MacOS/"
+cp "$(swift build "$@" --show-bin-path)/NotchHub" "$APP/Contents/MacOS/"
 cp Info.plist "$APP/Contents/"
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
 # /usr/bin/perl runs as arm64e on Apple silicon and x86_64 on Intel.

@@ -1,4 +1,5 @@
 import AppKit
+import NotchCore
 import SwiftUI
 
 /// What the column on the right shows. Music and files always stay on the page.
@@ -7,7 +8,7 @@ enum Side: String { case calendar, clipboard, none }
 /// Shared state of the notch window.
 final class NotchState: ObservableObject {
     @Published var expanded = false
-    @Published var side: Side { didSet { UserDefaults.standard.set(side.rawValue, forKey: "side") } }
+    @Published var side: Side { didSet { defaults.set(side.rawValue, forKey: "side") } }
     @Published var showsSettings = false
     @Published var dropTargeted = false
     @Published var hiddenForFullScreen = false
@@ -15,43 +16,73 @@ final class NotchState: ObservableObject {
     /// Width of a real camera notch, or 0.
     @Published var cameraWidth: CGFloat = 0
     /// 0 is solid black, 1 is the most see-through.
-    @Published var clarity: Double { didSet { UserDefaults.standard.set(clarity, forKey: "clarity") } }
+    @Published var clarity: Double { didSet { defaults.set(clarity, forKey: "clarity") } }
     /// Clear glass shows what is behind it sharply; frosted glass blurs it.
-    @Published var clearGlass: Bool { didSet { UserDefaults.standard.set(clearGlass, forKey: "clearGlass") } }
+    @Published var clearGlass: Bool { didSet { defaults.set(clearGlass, forKey: "clearGlass") } }
 
-    @Published var themeChoice: ThemeChoice { didSet { UserDefaults.standard.set(themeChoice.rawValue, forKey: "theme") } }
+    @Published var themeChoice: ThemeChoice { didSet { defaults.set(themeChoice.rawValue, forKey: "theme") } }
+    /// The colour mixed with the sliders. In use while the theme is `.custom`, and kept when it is not.
+    @Published var customColor: MixedColor { didSet { defaults.set(customColor.rawValue, forKey: "customColor") } }
+    @Published var savedColors: SavedColors { didSet { defaults.set(savedColors.stored, forKey: "savedColors") } }
     @Published var language = Language.current {
         // Before the change is announced, so the redraw already uses the new language.
         willSet { Language.current = newValue }
-        didSet { UserDefaults.standard.set(language.rawValue, forKey: "language") }
+        didSet { defaults.set(language.rawValue, forKey: "language") }
     }
     /// Width of the closed bar while nothing plays, in points.
-    @Published var barWidth: Double { didSet { UserDefaults.standard.set(barWidth, forKey: "barWidth") } }
+    @Published var barWidth: Double { didSet { defaults.set(barWidth, forKey: "barWidth") } }
     /// Height of the closed bar, relative to the menu bar.
-    @Published var barScale: Double { didSet { UserDefaults.standard.set(barScale, forKey: "barScale") } }
+    @Published var barScale: Double { didSet { defaults.set(barScale, forKey: "barScale") } }
     /// Size of the open panel, relative to its smallest size.
-    @Published var panelScale: Double { didSet { UserDefaults.standard.set(panelScale, forKey: "panelScale") } }
+    @Published var panelScale: Double { didSet { defaults.set(panelScale, forKey: "panelScale") } }
 
     static let defaultClarity = 0.5
+    static let defaultCustomColor = MixedColor(hue: 0.48, saturation: 0.8, brightness: 0.6)
     static let barWidths = 24.0...340.0, defaultBarWidth = 60.0
     static let barScales = 0.1...1.6, defaultBarScale = 0.5
     static let panelScales = 0.75...1.6
 
-    init() {
-        let d = UserDefaults.standard
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         func number(_ key: String, _ range: ClosedRange<Double>, _ fallback: Double) -> Double {
-            min(max(d.object(forKey: key) as? Double ?? fallback, range.lowerBound), range.upperBound)
+            min(max(defaults.object(forKey: key) as? Double ?? fallback, range.lowerBound), range.upperBound)
         }
         clarity = number("clarity", 0...1, Self.defaultClarity)
-        clearGlass = d.bool(forKey: "clearGlass")
-        themeChoice = d.string(forKey: "theme").flatMap(ThemeChoice.init(rawValue:)) ?? .black
-        side = d.string(forKey: "side").flatMap(Side.init(rawValue:)) ?? .calendar
+        clearGlass = defaults.bool(forKey: "clearGlass")
+        themeChoice = defaults.string(forKey: "theme").flatMap(ThemeChoice.init(rawValue:)) ?? .black
+        customColor = defaults.string(forKey: "customColor").flatMap(MixedColor.init(rawValue:)) ?? Self.defaultCustomColor
+        savedColors = SavedColors(stored: defaults.stringArray(forKey: "savedColors") ?? [])
+        side = defaults.string(forKey: "side").flatMap(Side.init(rawValue:)) ?? .calendar
         barWidth = number("barWidth", Self.barWidths, Self.defaultBarWidth)
         barScale = number("barScale", Self.barScales, Self.defaultBarScale)
         panelScale = number("panelScale", Self.panelScales, 1)
     }
 
-    var expandedSize: CGSize { CGSize(width: (660 * panelScale).rounded(), height: (310 * panelScale).rounded()) }
+    /// The theme in use. `cover` is the one made from the music's cover.
+    func theme(cover: Theme?) -> Theme { themeChoice.theme(cover: cover, custom: customColor) }
+
+    /// True while the open size is being dragged.
+    @Published var resizing = false
+    /// How far right of the screen's middle the pointer is.
+    var pointerOffset: () -> Double = { 0 }
+
+    var expandedSize: CGSize { Self.expandedSize(at: panelScale) }
+    private static let panelWidth = 660.0
+    private static func expandedSize(at scale: Double) -> CGSize { CGSize(width: (panelWidth * scale).rounded(), height: (310 * scale).rounded()) }
+
+    /// While the open size is dragged the window stays at its largest and only the panel in it changes, which keeps it steady.
+    func windowSize(hasMedia: Bool) -> CGSize {
+        resizing ? Self.expandedSize(at: Self.panelScales.upperBound) : expanded ? expandedSize : collapsedSize(hasMedia: hasMedia)
+    }
+
+    /// The open size that keeps the knob under the pointer, for a slider this far from the panel's edges.
+    /// Uses the pointer's place on the screen: its place in the window is out of date while the window changes.
+    func panelScale(left: Double, right: Double, grab: Double) -> Double {
+        PanelTrack(panelWidth: Self.panelWidth, left: left, right: right, knob: BarSlider.knob, scales: Self.panelScales)
+            .scale(pointer: pointerOffset(), grab: grab)
+    }
 
     func collapsedSize(hasMedia: Bool) -> CGSize {
         if hiddenForFullScreen { return CGSize(width: max(cameraWidth, 180), height: 3) }
@@ -123,7 +154,8 @@ final class NotchContainerView: NSView {
 }
 
 final class NotchController {
-    let state = NotchState()
+    let state: NotchState
+    private let pointer: () -> NSPoint
     private let media: MediaService
     private let volume: VolumeService
     private let clipboard: ClipboardService
@@ -131,13 +163,16 @@ final class NotchController {
     private let calendar: CalendarService
     private let panel = NotchPanel()
     private var watchTimer: Timer?
-    private var leftAt: Date?
+    private var leaving = LeaveTimer()
     private var menuOpen = false
     private var idleDragCount = NSPasteboard(name: .drag).changeCount
     private var monitors: [Any] = []
     private var observers: [Any] = []
 
-    init(media: MediaService, volume: VolumeService, clipboard: ClipboardService, shelf: ShelfService, calendar: CalendarService) {
+    init(state: NotchState = NotchState(), media: MediaService, volume: VolumeService, clipboard: ClipboardService, shelf: ShelfService,
+         calendar: CalendarService, pointer: @escaping () -> NSPoint = { NSEvent.mouseLocation }) {
+        self.state = state
+        self.pointer = pointer
         self.media = media
         self.volume = volume
         self.clipboard = clipboard
@@ -155,6 +190,7 @@ final class NotchController {
         host.autoresizingMask = [.width, .height]
         container.addSubview(host)
         panel.contentView = container
+        state.pointerOffset = { [weak self] in pointer().x - (self?.screen?.frame.midX ?? 0) }
 
         place()
         panel.orderFrontRegardless()
@@ -176,7 +212,7 @@ final class NotchController {
         let bar = max(screen.safeAreaInsets.top, gap, NSStatusBar.system.thickness)
         if state.cameraWidth != camera { state.cameraWidth = camera }
         if state.barHeight != bar { state.barHeight = bar }
-        let size = state.expanded ? state.expandedSize : state.collapsedSize(hasMedia: media.current != nil)
+        let size = state.windowSize(hasMedia: media.current != nil)
         let frame = NSRect(x: (screen.frame.midX - size.width / 2).rounded(), y: screen.frame.maxY - size.height,
                            width: size.width, height: size.height)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
@@ -189,7 +225,7 @@ final class NotchController {
         // A short wait, so passing through on the way to a menu does not open it.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
             guard let self, !self.state.expanded, NSEvent.pressedMouseButtons == 0,
-                  self.contains(NSEvent.mouseLocation, margin: 0) else { return }
+                  self.contains(self.pointer(), margin: 0) else { return }
             self.expand()
         }
     }
@@ -210,7 +246,7 @@ final class NotchController {
         clipboard.refresh()
         shelf.refresh()
         media.spotify.refresh()
-        leftAt = nil
+        leaving = LeaveTimer()
         state.expanded = true
         place()
         let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.watchPointer() }
@@ -221,17 +257,17 @@ final class NotchController {
     private func watchPointer() {
         volume.refresh()
         media.spotify.refreshIfStale()
-        if menuOpen || contains(NSEvent.mouseLocation, margin: 10) { leftAt = nil; return }
+        if menuOpen || contains(pointer(), margin: 10) { leaving.inside(); return }
         // Keep it open while a slider is held, but not while a file is being dragged away.
         if NSEvent.pressedMouseButtons != 0 && !shelf.isDraggingOut && !fileDragActive { return }
-        guard let since = leftAt else { leftAt = Date(); return }
-        if Date().timeIntervalSince(since) > 0.35 { collapse() }
+        if leaving.outside(at: Date()) { collapse() }
     }
 
     private func collapse() {
         watchTimer?.invalidate()
         watchTimer = nil
         state.expanded = false
+        state.resizing = false
         state.dropTargeted = false
         clipboard.prune()
         // Shrink the window only after the closing animation.
@@ -269,6 +305,12 @@ final class NotchController {
             DispatchQueue.main.async { if self?.state.expanded == false { self?.place() } }
         })
         observers.append(state.$panelScale.dropFirst().sink { [weak self] _ in DispatchQueue.main.async { self?.place() } })
+        observers.append(state.$resizing.removeDuplicates().dropFirst().sink { [weak self] resizing in
+            DispatchQueue.main.async {
+                self?.place()
+                if !resizing { self?.leaving.panelMovedAway() }
+            }
+        })
         let prune = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
             if self?.state.expanded == false { self?.clipboard.prune() }
         }
@@ -278,7 +320,7 @@ final class NotchController {
 
     private func mouseDragged() {
         guard !state.expanded, !shelf.isDraggingOut, let screen else { return }
-        let p = NSEvent.mouseLocation
+        let p = pointer()
         guard abs(p.x - screen.frame.midX) < 260, p.y > screen.frame.maxY - 130, p.y <= screen.frame.maxY + 1,
               fileDragActive else { return }
         expand()

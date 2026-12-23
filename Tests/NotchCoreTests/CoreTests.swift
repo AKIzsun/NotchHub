@@ -175,3 +175,176 @@ private func titles(_ day: Int, _ events: [AgendaEvent]) -> [String] {
     monday.firstWeekday = 2
     #expect(Agenda.week(containing: at(20), calendar: monday).first == at(14))
 }
+
+// MARK: Sliders
+
+@Test(arguments: [84.0, 466])
+func knobStaysOnItsTrackAndUnderThePointer(length: Double) {
+    let track = SliderTrack(length: length, knob: 14)
+    #expect(track.position(of: 0) == 7 && track.position(of: 1) == length - 7)
+    for value in stride(from: 0, through: 1, by: 0.05) {
+        #expect(abs(track.value(at: track.position(of: value)) - value) < 1e-9)
+    }
+    #expect(track.value(at: -50) == 0 && track.value(at: length + 50) == 1)
+    #expect(track.position(of: -1) == 7 && track.position(of: 2) == length - 7)
+}
+
+@Test func onlyThePressedKnobIsHeld() {
+    let track = SliderTrack(length: 84, knob: 14)
+    let knob = track.position(of: 0.5)
+    #expect(knob == 42)
+    #expect(track.grab(at: knob + 5, value: 0.5) == 5)
+    #expect(track.grab(at: knob - 7, value: 0.5) == -7)
+    // Beside the knob there is nothing to hold: the knob comes to the pointer instead.
+    #expect(track.grab(at: knob + 12, value: 0.5) == nil)
+}
+
+@Test func trackWithoutRoomStillGivesNumbers() {
+    // SwiftUI measures a view at zero width before it lays it out.
+    let track = SliderTrack(length: 0, knob: 14)
+    #expect((0...1).contains(track.value(at: 3)) && track.position(of: 1) == 7)
+}
+
+/// The open-size slider: 88 pt from the panel's left edge and 106 pt from its right one.
+private let openSize = PanelTrack(panelWidth: 660, left: 88, right: 106, knob: 14, scales: 0.75...1.6)
+
+@Test func knobMovesWithThePanelItResizes() {
+    // Worked out by hand, measured from the middle of the screen.
+    #expect(abs(openSize.knob(at: 0.75) - 0.75 * (-330 + 88 + 7)) < 1e-9)
+    #expect(abs(openSize.knob(at: 1) - (-330 + 88 + 7 + 452 * 0.25 / 0.85)) < 1e-9)
+    #expect(abs(openSize.knob(at: 1.6) - (528 - 106 - 7)) < 1e-9)
+}
+
+@Test func resizingKeepsTheKnobUnderThePointer() {
+    for scale in stride(from: 0.75, through: 1.6, by: 0.01) {
+        for grab in [-6.0, 0, 6] {
+            // Below 100 % the knob is drawn smaller, and so is the distance it was grabbed at.
+            let pointer = openSize.knob(at: scale) + grab * min(scale, 1)
+            #expect(abs(openSize.scale(pointer: pointer, grab: grab) - scale) < 1e-6)
+        }
+    }
+}
+
+@Test func pointerPastTheEndsGivesTheSmallestAndLargestPanel() {
+    #expect(abs(openSize.scale(pointer: -2000) - 0.75) < 1e-6)
+    #expect(abs(openSize.scale(pointer: 2000) - 1.6) < 1e-6)
+}
+
+@Test func panelClosesShortlyAfterThePointerLeaves() {
+    var timer = LeaveTimer()
+    func closes(at second: Double) -> Bool { timer.outside(at: t0.addingTimeInterval(second)) }
+    #expect(!closes(at: 0))
+    #expect(!closes(at: 0.3))
+    timer.inside()
+    #expect(!closes(at: 1))
+    #expect(closes(at: 1.4))
+}
+
+@Test func panelThatShrankAwayFromThePointerWaitsLonger() {
+    var timer = LeaveTimer()
+    func closes(at second: Double) -> Bool { timer.outside(at: t0.addingTimeInterval(second)) }
+    timer.panelMovedAway()
+    #expect(!closes(at: 0))
+    #expect(!closes(at: 2.5))
+    #expect(closes(at: 3.1))
+    // Once the pointer has been back, leaving closes it as usual.
+    timer.panelMovedAway()
+    timer.inside()
+    #expect(!closes(at: 10))
+    #expect(closes(at: 10.4))
+}
+
+// MARK: Colours
+
+private let everyMix: [MixedColor] = stride(from: 0, to: 1, by: 1.0 / 24).flatMap { hue in
+    [0, 0.25, 0.5, 0.75, 1].flatMap { saturation in
+        [0, 0.25, 0.5, 0.75, 1].map { MixedColor(hue: hue, saturation: saturation, brightness: $0) }
+    }
+}
+
+@Test func contrastMatchesKnownValues() {
+    #expect(abs(RGB.white.contrast(with: .black) - 21) < 0.001)
+    #expect(abs(RGB.black.contrast(with: .white) - 21) < 0.001)
+    // The well-known grey that just misses 4.5 on white, and pure red on white.
+    let grey = RGB(red: 119.0 / 255, green: 119.0 / 255, blue: 119.0 / 255)
+    #expect(abs(grey.contrast(with: .white) - 4.48) < 0.01)
+    #expect(abs(RGB(red: 1, green: 0, blue: 0).contrast(with: .white) - 4.0) < 0.01)
+}
+
+@Test func huesBecomeTheRightColours() {
+    func rgb(_ hue: Double, _ saturation: Double = 1, _ brightness: Double = 1) -> [Double] {
+        let c = RGB(hue: hue, saturation: saturation, brightness: brightness)
+        return [c.red, c.green, c.blue].map { ($0 * 100).rounded() / 100 }
+    }
+    #expect(rgb(0) == [1, 0, 0] && rgb(1) == [1, 0, 0])
+    #expect(rgb(1.0 / 6) == [1, 1, 0] && rgb(1.0 / 3) == [0, 1, 0] && rgb(0.5) == [0, 1, 1] && rgb(2.0 / 3) == [0, 0, 1])
+    #expect(rgb(0.3, 0, 0.4) == [0.4, 0.4, 0.4])
+    #expect(rgb(2.0 / 3, 0.5, 0.8) == [0.4, 0.4, 0.8])
+}
+
+@Test func textStaysReadableOnEveryMixedColour() {
+    for mix in everyMix {
+        // The faintest text in the app is 65 % white, on a field 6 % lighter than the panel.
+        let field = mix.base.mixed(with: .white, 0.06), text = field.mixed(with: .white, 0.65)
+        #expect(text.contrast(with: field) >= 4.5, "text on \(mix)")
+        #expect(mix.accent.contrast(with: mix.base) >= 4.5, "sliders on \(mix)")
+        #expect(RGB.black.contrast(with: mix.accent) >= 4.5, "text on selected buttons, \(mix)")
+    }
+}
+
+@Test func brightnessRunsFromBlackToAsBrightAsTextAllows() {
+    for hue in [0, 0.15, 0.33, 0.5, 0.66, 0.85] {
+        let steps = stride(from: 0, through: 1, by: 0.1).map { MixedColor(hue: hue, saturation: 0.8, brightness: $0).base }
+        #expect(steps[0] == .black)
+        // No dead stretch: every step makes the panel visibly brighter.
+        for (dark, bright) in zip(steps, steps.dropFirst()) { #expect(bright.contrast(with: .black) > dark.contrast(with: .black)) }
+        let field = steps[10].mixed(with: .white, 0.06)
+        #expect(field.mixed(with: .white, 0.65).contrast(with: field) < 4.6)
+    }
+}
+
+@Test func strongColoursStayStrong() {
+    // Pure red is light enough to stand out from a black panel, so nothing is washed out.
+    #expect(MixedColor(hue: 0, saturation: 1, brightness: 0).accent == RGB(red: 1, green: 0, blue: 0))
+    // Pure blue is not, so it gets lighter but stays clearly blue.
+    let blue = MixedColor(hue: 2.0 / 3, saturation: 1, brightness: 0).accent
+    #expect(blue.blue == 1 && blue.red < 0.6 && abs(blue.red - blue.green) < 0.01)
+}
+
+@Test func mixedColourSurvivesARestart() {
+    let mix = MixedColor(hue: 0.123456, saturation: 1.0 / 3, brightness: 2)
+    #expect(MixedColor(rawValue: mix.rawValue) == mix)
+    #expect(abs(mix.hue - 0.123) < 0.001 && mix.brightness == 1)
+}
+
+@Test(arguments: ["", "red", "0.1,0.2", "0.1,0.2,0.3,0.4", "0.1,,0.3", "0.1,,0.2,0.3", "nan,0,0", "inf,0,0", "1.5,0,0", "0,-1,0"])
+func damagedColourIsRefused(text: String) {
+    #expect(MixedColor(rawValue: text) == nil)
+}
+
+private func mix(_ hue: Double) -> MixedColor { MixedColor(hue: hue, saturation: 0.5, brightness: 0.5) }
+
+@Test func savingAgainForgetsTheColour() {
+    var saved = SavedColors(stored: [])
+    saved.toggle(mix(0.1))
+    saved.toggle(mix(0.2))
+    #expect(saved.colors == [mix(0.1), mix(0.2)])
+    #expect(SavedColors(stored: saved.stored) == saved)
+    saved.toggle(mix(0.1))
+    #expect(saved.colors == [mix(0.2)])
+}
+
+@Test func savedColoursSkipDamageAndRepeats() {
+    let saved = SavedColors(stored: [mix(0.1).rawValue, "broken", mix(0.2).rawValue, mix(0.1).rawValue])
+    #expect(saved.colors == [mix(0.1), mix(0.2)])
+}
+
+@Test func fullListKeepsWhatItHas() {
+    var saved = SavedColors(stored: (0..<20).map { mix(Double($0) / 20).rawValue })
+    #expect(saved.colors.count == SavedColors.limit && saved.isFull)
+    let before = saved
+    saved.toggle(mix(0.99))
+    #expect(saved == before)
+    saved.toggle(mix(0))
+    #expect(!saved.isFull && !saved.colors.contains(mix(0)))
+}

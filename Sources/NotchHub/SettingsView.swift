@@ -65,23 +65,26 @@ struct SettingsView: View {
     // MARK: Pages
 
     @ViewBuilder private var color: some View {
+        let mixed = state.customColor
         row(L("ธีม", "Theme")) {
             ForEach(ThemeChoice.allCases) { choice in
-                let t = choice.theme(cover: media.coverTheme), on = state.themeChoice == choice
-                Button { state.themeChoice = choice } label: {
-                    Circle()
-                        .fill(LinearGradient(colors: [t.accent, t.base], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .overlay { if choice == .cover { Image(systemName: "music.note").font(.system(size: 10, weight: .bold)) } }
-                        .frame(width: 22, height: 22)
-                        .padding(3)
-                        .overlay(Circle().strokeBorder(.white.opacity(on ? 1 : 0), lineWidth: 2))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain).help(choice.name)
-                .accessibilityLabel(choice.name).accessibilityAddTraits(on ? .isSelected : [])
+                Swatch(theme: choice.theme(cover: media.coverTheme, custom: mixed), name: choice.name, icon: choice.icon,
+                       selected: state.themeChoice == choice) { state.themeChoice = choice }
             }
             Text(state.themeChoice.name).foregroundStyle(.white.opacity(0.75)).padding(.leading, 4)
         }
+        row(L("เฉดสี", "Hue")) {
+            BarSlider(value: mixed.hue, label: L("เฉดสี", "Hue"), valueText: "\(Int((mixed.hue * 360).rounded()))°",
+                      colors: (0...6).map { Color(RGB(hue: Double($0) / 6, saturation: 1, brightness: 1)) }) { mix(hue: $0) }
+        }
+        row(L("ความสด", "Saturation")) {
+            BarSlider(value: mixed.saturation, label: L("ความสด", "Saturation"), valueText: percent(mixed.saturation),
+                      colors: [0, 1].map { Color(RGB(hue: mixed.hue, saturation: $0, brightness: 1)) }) { mix(saturation: $0) }
+            Text(L("ความสว่าง", "Brightness")).font(.system(size: 12, weight: .semibold)).padding(.leading, 10)
+            BarSlider(value: mixed.brightness, label: L("ความสว่าง", "Brightness"), valueText: percent(mixed.brightness),
+                      colors: [0, 1].map { Color(MixedColor(hue: mixed.hue, saturation: mixed.saturation, brightness: $0).base) }) { mix(brightness: $0) }
+        }
+        row(L("สีที่ชอบ", "Favourites")) { favourites }
         row(L("ความใส", "Clarity")) {
             BarSlider(value: state.clarity, label: L("ความใส", "Clarity"), valueText: percent(state.clarity)) { state.clarity = $0 }
             value(percent(state.clarity))
@@ -89,10 +92,38 @@ struct SettingsView: View {
         row(L("กระจก", "Glass")) {
             Choice(title: L("ฝ้า", "Frosted"), selected: !state.clearGlass) { state.clearGlass = false }
             Choice(title: L("ใส", "Clear"), selected: state.clearGlass) { state.clearGlass = true }
-            Text(state.clearGlass ? L("เห็นด้านหลังคมชัด", "Shows what is behind sharply") : L("เบลอด้านหลัง", "Blurs what is behind")).foregroundStyle(.white.opacity(0.75))
+            Text(reduceTransparency ? L("macOS เปิด “ลดความโปร่งใส” อยู่ แถบจึงเป็นสีทึบ", "“Reduce transparency” is on in macOS, so the bar is solid")
+                : state.clearGlass ? L("เห็นด้านหลังคมชัด", "Shows what is behind sharply") : L("เบลอด้านหลัง", "Blurs what is behind"))
+                .foregroundStyle(.white.opacity(0.75))
         }
-        if reduceTransparency {
-            Text(L("macOS เปิด “ลดความโปร่งใส” อยู่ แถบจึงเป็นสีทึบ", "“Reduce transparency” is on in macOS, so the bar is solid")).font(.system(size: 11)).foregroundStyle(.white.opacity(0.75))
+    }
+
+    /// Moving a slider also switches to the mixed colour, so that the change is seen at once.
+    private func mix(hue: Double? = nil, saturation: Double? = nil, brightness: Double? = nil) {
+        let old = state.customColor
+        state.customColor = MixedColor(hue: hue ?? old.hue, saturation: saturation ?? old.saturation, brightness: brightness ?? old.brightness)
+        state.themeChoice = .custom
+    }
+
+    @ViewBuilder private var favourites: some View {
+        let mixed = state.customColor, colors = state.savedColors.colors
+        let inUse = state.themeChoice == .custom, saved = inUse && colors.contains(mixed), full = state.savedColors.isFull && !saved
+        IconButton(icon: saved ? "star.fill" : "star",
+                   label: saved ? L("เอาสีนี้ออกจากสีที่ชอบ", "Remove this colour from favourites")
+                       : full ? L("เก็บได้ \(SavedColors.limit) สี เอาสีเก่าออกก่อน", "Holds \(SavedColors.limit) colours. Remove one first.")
+                       : L("เก็บสีนี้ไว้", "Save this colour")) { state.savedColors.toggle(mixed) }
+            .disabled(!inUse || full)
+        ForEach(Array(colors.enumerated()), id: \.element) { i, color in
+            Swatch(theme: Theme(color), name: L("สีที่ชอบ \(i + 1)", "Favourite \(i + 1)"), selected: inUse && color == mixed) {
+                state.customColor = color
+                state.themeChoice = .custom
+            }
+            .contextMenu { Button(L("เอาสีนี้ออก", "Remove this colour")) { state.savedColors.toggle(color) } }
+        }
+        if colors.isEmpty {
+            Text(L("เลื่อนผสมสีด้านบน แล้วกดดาวเพื่อเก็บไว้", "Mix a colour above, then press the star to keep it")).foregroundStyle(.white.opacity(0.75))
+        } else if full {
+            Text(L("เต็มแล้ว", "Full")).foregroundStyle(.white.opacity(0.75))
         }
     }
 
@@ -100,11 +131,10 @@ struct SettingsView: View {
         let bar = state.collapsedSize(hasMedia: false)
         slider(L("กว้าง", "Width"), $state.barWidth, NotchState.barWidths, text: "\(Int(bar.width))")
         slider(L("สูง", "Height"), $state.barScale, NotchState.barScales, text: "\(Int(bar.height))")
-        // Applied on release: resizing while dragging would move the slider under the pointer.
-        slider(L("ตอนขยาย", "Open size"), $state.panelScale, NotchState.panelScales, text: percent(state.panelScale), live: false)
+        slider(L("ตอนขยาย", "Open size"), $state.panelScale, NotchState.panelScales, text: percent(state.panelScale), resizesPanel: true)
         HStack(alignment: .top, spacing: 10) {
             Text(L("ตัวอย่างแถบตอนหุบ", "Closed bar preview")).font(.system(size: 11)).foregroundStyle(.white.opacity(0.75))
-            NotchShape(bottom: 9, flare: 5).fill(.white.opacity(0.28))
+            NotchShape.closed(height: bar.height, glass: state.clarity > 0 && state.cameraWidth == 0 && !reduceTransparency).fill(theme.accent)
                 .frame(width: bar.width, height: bar.height)
                 .frame(maxWidth: .infinity)
         }
@@ -192,26 +222,54 @@ struct SettingsView: View {
 
     // MARK: Pieces
 
+    /// Fits the longest label in either language.
+    private static let labelWidth: CGFloat = 68
+
     private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
     private func value(_ text: String) -> some View { Text(text).monospacedDigit().frame(width: 40, alignment: .trailing) }
 
     private func row<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         HStack(spacing: 6) {
-            Text(title).font(.system(size: 12, weight: .semibold)).frame(width: 60, alignment: .leading)
+            Text(title).font(.system(size: 12, weight: .semibold)).frame(width: Self.labelWidth, alignment: .leading)
             content()
         }
         .frame(height: 28)
     }
 
-    private func slider(_ title: String, _ binding: Binding<Double>, _ range: ClosedRange<Double>, text: String, live: Bool = true) -> some View {
+    private func slider(_ title: String, _ binding: Binding<Double>, _ range: ClosedRange<Double>, text: String, resizesPanel: Bool = false) -> some View {
         let span = range.upperBound - range.lowerBound
         return HStack(spacing: 6) {
-            Text(title).font(.system(size: 12, weight: .semibold)).frame(width: 60, alignment: .leading)
-            BarSlider(value: (binding.wrappedValue - range.lowerBound) / span, label: title, valueText: text, live: live) {
+            Text(title).font(.system(size: 12, weight: .semibold)).frame(width: Self.labelWidth, alignment: .leading)
+            BarSlider(value: (binding.wrappedValue - range.lowerBound) / span, label: title, valueText: text,
+                      locate: resizesPanel ? { (state.panelScale(left: $0, right: $1, grab: $2) - range.lowerBound) / span } : nil,
+                      onHold: { if resizesPanel { state.resizing = $0 } }) {
                 binding.wrappedValue = range.lowerBound + $0 * span
             }
             value(text)
         }
         .frame(height: 20)
+    }
+}
+
+/// A round sample of a theme.
+private struct Swatch: View {
+    var theme: Theme
+    var name: String
+    var icon: String?
+    var selected: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Circle()
+                .fill(LinearGradient(colors: [theme.accent, theme.base], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay { if let icon { Image(systemName: icon).font(.system(size: 10, weight: .bold)) } }
+                .frame(width: 22, height: 22)
+                .padding(3)
+                .overlay(Circle().strokeBorder(.white.opacity(selected ? 1 : 0), lineWidth: 2))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain).help(name)
+        .accessibilityLabel(name).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

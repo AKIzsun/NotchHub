@@ -17,3 +17,6 @@ A notch-shaped bar at the top centre of the screen. Point at it and it opens int
 - Spotify: AppleScript in a separate `osascript` process, so a waiting permission prompt never freezes the bar. No account login.
 - Calendar: EventKit, using accounts added in macOS, instead of calling Google's API. No client ID is needed and no token is stored.
 - Glass: the top rim of the Liquid Glass is pushed off-screen, so the bar looks attached to the edge.
+- Own colours: three sliders on the settings page instead of the macOS colour picker, because the panel closes when the pointer leaves it. Brightness stops at the point where white text would get hard to read on the solid panel (contrast below 4.5:1). On glass the text keeps its shadow, as with the other themes.
+- Open size: changes while the slider is dragged. The slider moves along with the panel, so the size is worked out from where the pointer is on the screen. The window stays at its largest until the slider is let go, which keeps the panel steady.
+- Releases: built in a fresh clone with `UNIVERSAL=1 SIGN_IDENTITY=- ./build.sh`, then zipped with `ditto -c -k --keepParent`. Signed ad-hoc, because a development certificate contains the developer's name and does not stop macOS from blocking a download. Only notarization does, and that needs Apple's paid developer programme.

@@ -1,4 +1,5 @@
 import AppKit
+import NotchCore
 import SwiftUI
 
 /// Square against the screen edge with small outward curves, rounded at the bottom.
@@ -9,6 +10,12 @@ struct NotchShape: Shape {
         get { .init(bottom, flare) }
         set { bottom = newValue.first; flare = newValue.second }
     }
+
+    /// The closed bar. Its curves shrink with it, so that a thin bar keeps a clean outline.
+    static func closed(height: CGFloat, glass: Bool) -> NotchShape {
+        NotchShape(bottom: min(9, height / 2), flare: glass ? 0 : min(5, height / 3))
+    }
+
     func path(in r: CGRect) -> Path {
         var p = Path()
         let left = r.minX + flare, right = r.maxX - flare
@@ -25,46 +32,97 @@ struct NotchShape: Shape {
     }
 }
 
-/// A thin slider that works in a window that never becomes active.
+/// A thin slider with a raised knob. It works in a window that never becomes active.
 struct BarSlider: View {
+    static let knob = 14.0
+    /// Name of the open panel's coordinate space.
+    static let panel = "panel"
     var value: Double
     var label: String
     var valueText: String
     var step = 0.05
     /// Called while dragging when `live`, otherwise once at the end.
     var live = true
+    /// Shows these colours along the track, instead of filling it up to the knob.
+    var colors: [Color]?
+    /// For a slider that moves while it is dragged, because it resizes the panel it is on.
+    /// Gives the value from the track's distance to the panel's edges and where the knob is held.
+    var locate: ((_ left: Double, _ right: Double, _ grab: Double) -> Double)?
+    var onHold: (Bool) -> Void = { _ in }
     var onChange: (Double) -> Void
     @Environment(\.theme) private var theme
-    @State private var dragged: Double?
+    @GestureState private var held = false
     @State private var hovering = false
+    @State private var dragged: Double?
+    /// How far from its centre the knob was pressed; nil while nothing is pressed.
+    @State private var grab: Double?
 
     var body: some View {
         GeometryReader { geo in
-            let shown = min(max(dragged ?? value, 0), 1)
+            let track = SliderTrack(length: geo.size.width, knob: Self.knob)
+            let end = track.position(of: dragged ?? value), active = hovering || held
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.2))
-                Capsule().fill(theme.accent.opacity(hovering || dragged != nil ? 1 : 0.85)).frame(width: geo.size.width * shown)
+                if let colors {
+                    // The colours start and end where the knob does.
+                    let inset = track.position(of: 0) / max(geo.size.width, 1)
+                    Capsule().fill(LinearGradient(colors: colors, startPoint: UnitPoint(x: inset, y: 0.5), endPoint: UnitPoint(x: 1 - inset, y: 0.5)))
+                        .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
+                        .frame(height: active ? 9 : 8)
+                } else {
+                    Capsule().fill(.white.opacity(0.2)).frame(height: active ? 7 : 5)
+                    Capsule().fill(theme.accent.opacity(active ? 1 : 0.85)).frame(width: end, height: active ? 7 : 5)
+                }
+                Knob().frame(width: Self.knob, height: Self.knob).scaleEffect(active ? 1.15 : 1).offset(x: end - Self.knob / 2)
             }
-            .frame(height: hovering || dragged != nil ? 7 : 5)
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
+                .updating($held) { _, held, _ in held = true }
                 .onChanged { g in
-                    let v = min(max(g.location.x / max(geo.size.width, 1), 0), 1)
+                    if grab == nil {
+                        let distance = track.grab(at: g.location.x, value: value)
+                        grab = distance ?? 0
+                        // Pressing the knob only takes hold of it.
+                        if distance != nil { return }
+                    }
+                    var v = track.value(at: g.location.x - (grab ?? 0))
+                    if let locate, let panel = geo.bounds(of: .named(Self.panel)) {
+                        v = locate(-panel.minX, panel.maxX - geo.size.width, grab ?? 0)
+                    }
                     dragged = v
                     if live { onChange(v) }
                 }
                 .onEnded { _ in
                     if !live, let v = dragged { onChange(v) }
-                    dragged = nil
+                    letGo()
                 })
         }
         .frame(height: 18)
         .onHover { hovering = $0 }
+        // macOS can also cancel a drag, which never ends it.
+        .onChange(of: held) { _, held in
+            if !held { letGo() }
+            onHold(held)
+        }
         .accessibilityElement()
         .accessibilityLabel(label)
         .accessibilityValue(valueText)
         .accessibilityAdjustableAction { onChange(min(max(value + ($0 == .increment ? step : -step), 0), 1)) }
+    }
+
+    private func letGo() {
+        dragged = nil
+        grab = nil
+    }
+}
+
+/// Raised, so the end of a slider is easy to see and to take hold of.
+private struct Knob: View {
+    var body: some View {
+        Circle()
+            .fill(LinearGradient(colors: [.white, Color(white: 0.76)], startPoint: .top, endPoint: .bottom))
+            .overlay(Circle().strokeBorder(.black.opacity(0.35), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.5), radius: 1.5, y: 1)
     }
 }
 

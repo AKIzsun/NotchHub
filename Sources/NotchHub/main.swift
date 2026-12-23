@@ -21,7 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 let app = NSApplication.shared
 #if DEBUG
 if let i = CommandLine.arguments.firstIndex(of: "--self-check") {
-    SelfCheck.run(output: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
+    SelfCheck.run(output: URL(fileURLWithPath: CommandLine.arguments[i + 1]), part: CommandLine.arguments.dropFirst(i + 2).first)
     exit(0)
 }
 #endif

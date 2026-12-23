@@ -13,26 +13,26 @@ Everything is on one page: media at the top, a large file shelf below, and the f
 - **Calendar:** each day's Google Calendar events in a week strip (read-only). Click an event to open that day in Google Calendar.
 - **Clipboard:** keeps text, images and files from the last 1, 2, 4, 8, 16 or 30 hours, on this Mac only.
 - **Languages:** English and Thai, in Settings > General.
-- **Looks:** Liquid Glass with adjustable clarity, 9 colour themes including one that matches the cover, and adjustable sizes.
+- **Looks:** Liquid Glass with adjustable clarity, 9 colour themes including one that matches the cover, your own mixed colours with room to save 12, and adjustable sizes.
 
-## Build and install
+## Install on a MacBook
 
-You need macOS 14 or later and the Command Line Tools with the macOS 26 SDK or later (`xcode-select --install`). Xcode is not needed.
-Liquid Glass needs macOS 26; older versions get an ordinary blur.
+For Macs with Apple silicon or Intel and macOS 14 or later. Liquid Glass needs macOS 26; older versions get an ordinary blur.
 
-```bash
-./build.sh
-```
+1. Download **NotchHub.zip** from the [latest release](https://github.com/AKIzsun/NotchHub/releases/latest), under Assets.
+2. Open the zip and drag **NotchHub** to your **Applications** folder. Safari may have opened the zip for you already.
+3. Open **Terminal**, paste this line and press Return:
 
-Then move `build/NotchHub.app` to Applications and open it.
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/NotchHub.app
+   ```
 
-The script signs the app with the Apple Development certificate on your Mac. Without one it signs ad-hoc, and macOS asks for permissions again after every build.
+   macOS blocks downloaded apps that Apple has not checked, and NotchHub has not been. This line lifts the block for this one app. Use it only for a copy from this page.
+4. Open NotchHub from Applications. There is no Dock icon. A small bar appears at the top centre of the screen; point at it and it opens.
 
-Run the tests:
+To start it with your Mac, press the gear and turn on General > Open at login.
 
-```bash
-./test.sh
-```
+**Without Terminal:** open NotchHub once and press Done on the warning, not Move to Trash. Then go to System Settings > Privacy & Security, scroll down and press Open Anyway. The button stays for about an hour. If the music area does not work afterwards, use the line above.
 
 ## Connect Google Calendar
 
@@ -43,9 +43,36 @@ Choose which accounts to show in Settings > Calendar.
 
 ## Permissions macOS may ask for
 
-- **Clipboard (Paste from Other Apps):** to keep clipboard history
+- **Clipboard (Paste from Other Apps):** to keep clipboard history. Press Open Settings in the clipboard column and choose Allow.
 - **Calendars:** to read events, when you connect the calendar
 - **Automation > Spotify:** when you connect Spotify in Settings
+
+## Update or remove
+
+Quit first: press the gear, then General > Quit NotchHub.
+
+- **Update:** repeat the install steps and replace the old copy. macOS may ask for the permissions again.
+- **Remove:** delete NotchHub from Applications, and the folder `~/Library/Application Support/NotchHub`, which holds the clipboard history.
+
+## Build from source
+
+You need the Command Line Tools with the macOS 26 SDK or later (`xcode-select --install`). Xcode is not needed.
+
+```bash
+git clone https://github.com/AKIzsun/NotchHub.git
+cd NotchHub
+./build.sh
+```
+
+Then move `build/NotchHub.app` to Applications and open it. macOS does not block apps built on the same Mac.
+
+The script signs the app with the Apple Development certificate on your Mac. Without one it signs ad-hoc, and macOS asks for permissions again after every build.
+
+Run the tests:
+
+```bash
+./test.sh
+```
 
 ## Limits
 

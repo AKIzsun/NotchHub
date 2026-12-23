@@ -14,13 +14,12 @@ struct NotchView: View {
 
     var body: some View {
         let size = state.expanded ? state.expandedSize : state.collapsedSize(hasMedia: media.current != nil)
-        let theme = state.themeChoice.theme(cover: media.coverTheme)
+        let theme = state.theme(cover: media.coverTheme)
         // A camera notch is black, so the closed bar has to match it.
         let matchCamera = state.cameraWidth > 0 && !state.expanded
         let glass = state.clarity > 0 && !matchCamera && !reduceTransparency
         // Glass runs straight into the screen edge; the outward curves only suit a solid bar.
-        let flare: CGFloat = glass ? 0 : state.expanded ? 10 : min(5, size.height / 3)
-        let shape = NotchShape(bottom: state.expanded ? 22 : min(9, size.height / 2), flare: flare)
+        let shape = state.expanded ? NotchShape(bottom: 22, flare: glass ? 0 : 10) : .closed(height: size.height, glass: glass)
         ZStack(alignment: .top) {
             if state.hiddenForFullScreen && !state.expanded {
                 shape.fill(.black.opacity(0.02))
@@ -47,7 +46,7 @@ struct NotchView: View {
 
     private func collapsed(_ now: NowPlaying) -> some View {
         let size = state.collapsedSize(hasMedia: true), height = size.height
-        let accent = state.themeChoice.theme(cover: media.coverTheme).accent
+        let accent = state.theme(cover: media.coverTheme).accent
         let side = min(height - (height < 24 ? 5 : 10), 34)
         return HStack(spacing: 7) {
             Cover(image: media.cover, size: side, radius: min(4, side / 4))
@@ -97,6 +96,7 @@ struct NotchView: View {
         .padding(.bottom, 16)
         // Below 100% everything shrinks together, because the content would not fit otherwise.
         .frame(width: state.expandedSize.width / shrink, height: state.expandedSize.height / shrink)
+        .coordinateSpace(.named(BarSlider.panel))
         .scaleEffect(shrink, anchor: .center)
         .frame(width: state.expandedSize.width, height: state.expandedSize.height)
     }
@@ -373,7 +373,7 @@ private struct ClipRow: View {
                     icon.frame(width: 30, height: 30)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(title).font(.system(size: 12)).lineLimit(1)
-                        Text(detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                        Text(detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                     if copied { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).accessibilityLabel(L("คัดลอกแล้ว", "Copied")) }
